@@ -2,8 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 class ApiException implements Exception {
-  const ApiException(this.message);
+  const ApiException(this.message, {this.statusCode});
   final String message;
+  final int? statusCode;
 
   @override
   String toString() => message;
@@ -45,6 +46,7 @@ class ReparteApi {
       final detail = decoded['detail'];
       throw ApiException(
         detail is String ? detail : 'No se pudo completar la solicitud.',
+        statusCode: response.statusCode,
       );
     }
     return decoded;
