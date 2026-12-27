@@ -228,7 +228,7 @@ class _AuthPageState extends State<AuthPage> {
                         ),
                         const SizedBox(height: 14),
                         DropdownButtonFormField<String>(
-                          value: _vehicleType,
+                          initialValue: _vehicleType,
                           decoration: const InputDecoration(
                             labelText: 'Tipo de vehículo',
                             prefixIcon: Icon(Icons.delivery_dining_outlined),
@@ -502,7 +502,7 @@ class _CourierDashboardState extends State<CourierDashboard> {
                           style: const TextStyle(height: 1.45),
                         ),
                         const Divider(height: 28),
-                        _InfoRow(label: 'Tipo de cuenta', value: 'Repartidor externo'),
+                        const _InfoRow(label: 'Tipo de cuenta', value: 'Repartidor externo'),
                         _InfoRow(
                           label: 'Vehículo',
                           value: (profile['vehicle_type'] as String?) ?? 'Sin especificar',
@@ -585,9 +585,9 @@ class _TrustNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return const Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(16),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
