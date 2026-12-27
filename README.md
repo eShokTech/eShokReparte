@@ -41,6 +41,8 @@ La API ya ofrece registro e inicio de sesión para repartidores externos:
 - `POST /api/v1/auth/register`: crea la cuenta y un perfil externo en estado `draft`.
 - `POST /api/v1/auth/login`: valida teléfono E.164 y contraseña.
 - `GET /api/v1/auth/me`: devuelve la identidad de la sesión mediante Bearer token.
+- `GET /api/v1/couriers/me`: consulta el perfil y su estado de verificación.
+- `PATCH /api/v1/couriers/me/availability?available=true|false`: solo permite conectarse a perfiles aprobados.
 - Contraseñas con hash Argon2 y tokens de acceso JWT de corta duración.
 - Los registros externos comienzan sin disponibilidad y no pueden recibir pedidos hasta ser verificados y aprobados.
 
@@ -76,13 +78,17 @@ ruff check backend tests migrations
 pytest
 ```
 
-Para la app Android:
+Para la app Android (el endpoint se configura con `ESHOK_API_URL`; en emulador Android el valor predeterminado apunta a `10.0.2.2:8000`):
 
 ```bash
 cd apps/courier_mobile
+flutter create --platforms=android --org com.eshoktech --project-name eshok_reparte_courier .
 flutter pub get
 flutter analyze --fatal-infos
 flutter test
+flutter build apk --debug
 ```
+
+En un teléfono físico, pasa la IP o dominio del servidor, por ejemplo `--dart-define=ESHOK_API_URL=https://api.tudominio.com/api/v1`. No uses HTTP sin TLS en producción.
 
 La primera migración de base de datos debe aplicarse con `alembic upgrade head` antes de habilitar endpoints que consulten las tablas. La aplicación todavía no está lista para producción: faltan autenticación, autorización multiempresa, flujos de verificación, pedidos, tracking, notificaciones y despliegue seguro.
