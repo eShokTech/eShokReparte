@@ -4,12 +4,12 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
-    JSON,
     Numeric,
     String,
     Text,
@@ -207,7 +207,9 @@ class CourierLocationPing(UUIDPrimaryKey, Base):
     )
 
     assignment_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("delivery_assignments.id", ondelete="CASCADE"), nullable=False
+        Uuid(as_uuid=True),
+        ForeignKey("delivery_assignments.id", ondelete="CASCADE"),
+        nullable=False
     )
     courier_profile_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("courier_profiles.id", ondelete="CASCADE"), nullable=False
