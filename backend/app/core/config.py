@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def validate_production_secrets(self) -> "Settings":
+    def validate_production_secrets(self) -> Settings:
         if self.app_env.lower() in {"production", "prod"}:
             if len(self.jwt_secret_key) < 32 or self.jwt_secret_key.startswith("unsafe-"):
                 raise ValueError("A strong JWT_SECRET_KEY is required in production")
