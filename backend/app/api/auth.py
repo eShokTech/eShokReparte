@@ -1,5 +1,4 @@
 from typing import Annotated
-from uuid import UUID
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -8,13 +7,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.core.config import settings
 from backend.app.core.security import (
     create_access_token,
     decode_access_token,
     hash_password,
     verify_password,
 )
-from backend.app.core.config import settings
 from backend.app.db import get_session
 from backend.app.models.entities import CourierProfile, User
 from backend.app.schemas.auth import (
