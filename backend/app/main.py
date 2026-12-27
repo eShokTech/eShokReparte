@@ -3,10 +3,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.app.api.admin import router as admin_router
 from backend.app.api.auth import router as auth_router
 from backend.app.api.couriers import router as couriers_router
 from backend.app.api.health import router as health_router
-from backend.app.api.admin import router as admin_router
 from backend.app.core.config import settings
 from backend.app.db import engine
 
