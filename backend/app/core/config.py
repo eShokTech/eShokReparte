@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,7 +19,14 @@ class Settings(BaseSettings):
     jwt_secret_key: str = Field(default="unsafe-development-secret-change-before-deploy")
     access_token_minutes: int = 15
     refresh_token_days: int = 30
-    cors_origins: list[str] = []
+    cors_origins: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        if self.app_env.lower() in {"production", "prod"}:
+            if len(self.jwt_secret_key) < 32 or self.jwt_secret_key.startswith("unsafe-"):
+                raise ValueError("A strong JWT_SECRET_KEY is required in production")
+        return self
 
 
 @lru_cache
