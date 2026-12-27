@@ -19,20 +19,22 @@ class ReparteApi {
   final String baseUrl;
   final HttpClient _client = HttpClient();
 
+  Uri _uri(String path) =>
+      Uri.parse('${baseUrl.replaceFirst(RegExp(r'/+$'), '')}$path');
+
   Future<Map<String, dynamic>> _request(
     String method,
     String path, {
     Map<String, Object?>? body,
     String? token,
   }) async {
-    final uri = Uri.parse('${baseUrl.replaceFirst(RegExp(r'/+$'), '')}$path');
-    final request = await _client.openUrl(method, uri);
+    final request = await _client.openUrl(method, _uri(path));
     request.headers.contentType = ContentType.json;
     if (token != null) {
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
     }
-    if (body case final requestBody?) {
-      request.write(jsonEncode(requestBody));
+    if (body != null) {
+      request.write(jsonEncode(body));
     }
     final response = await request.close();
     final responseBody = await utf8.decoder.bind(response).join();
@@ -41,9 +43,26 @@ class ReparteApi {
         : jsonDecode(responseBody) as Map<String, dynamic>;
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final detail = decoded['detail'];
-      throw ApiException(detail is String ? detail : 'No se pudo completar la solicitud.');
+      throw ApiException(
+        detail is String ? detail : 'No se pudo completar la solicitud.',
+      );
     }
     return decoded;
+  }
+
+  Future<List<Map<String, dynamic>>> _requestList(
+    String path,
+    String token,
+  ) async {
+    final request = await _client.getUrl(_uri(path));
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    final response = await request.close();
+    final body = await utf8.decoder.bind(response).join();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException('No se pudieron cargar tus entregas.');
+    }
+    return (jsonDecode(body) as List<dynamic>)
+        .cast<Map<String, dynamic>>();
   }
 
   Future<Map<String, dynamic>> register({
@@ -99,22 +118,12 @@ class ReparteApi {
     return _requestList('/couriers/me/deliveries', token);
   }
 
-  Future<List<Map<String, dynamic>>> _requestList(String path, String token) async {
-    final uri = Uri.parse('${baseUrl.replaceFirst(RegExp(r'/+
-}
-), '')}/couriers/me/deliveries');
-    final request = await _client.getUrl(uri);
-    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-    final response = await request.close();
-    final body = await utf8.decoder.bind(response).join();
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException('No se pudieron cargar tus entregas.');
-    }
-    return (jsonDecode(body) as List<dynamic>).cast<Map<String, dynamic>>();
-  }
-
   Future<Map<String, dynamic>> acceptDelivery(String token, String orderId) {
-    return _request('POST', '/couriers/me/deliveries/$orderId/accept', token: token);
+    return _request(
+      'POST',
+      '/couriers/me/deliveries/$orderId/accept',
+      token: token,
+    );
   }
 
   Future<Map<String, dynamic>> updateDeliveryStatus(
