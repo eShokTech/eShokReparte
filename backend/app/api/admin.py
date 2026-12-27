@@ -2,13 +2,13 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.api.auth import PlatformAdmin
 from backend.app.db import get_session
-from backend.app.models.entities import AuditLog, CourierProfile, User
+from backend.app.models.entities import AuditLog, CourierProfile
 from backend.app.schemas.courier import (
     CourierProfileResponse,
     CourierReviewRequest,
