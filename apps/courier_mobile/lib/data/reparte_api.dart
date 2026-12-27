@@ -94,6 +94,10 @@ class ReparteApi {
     );
   }
 
+  Future<Map<String, dynamic>> currentUser(String token) {
+    return _request('GET', '/auth/me', token: token);
+  }
+
   Future<Map<String, dynamic>> courierProfile(String token) {
     return _request('GET', '/couriers/me', token: token);
   }
