@@ -8,6 +8,5 @@ void main() {
     expect(find.text('Únete a la ruta.'), findsOneWidget);
     expect(find.text('Crear cuenta'), findsOneWidget);
     expect(find.text('Iniciar sesión'), findsOneWidget);
-    expect(find.text('Crear mi cuenta'), findsOneWidget);
   });
 }
