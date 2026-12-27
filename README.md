@@ -45,7 +45,7 @@ Repositorio recién creado. La selección de frameworks, proveedor de mapas, ser
 
 ## Stack y versiones
 
-Consulta [Decisiones tecnológicas](docs/DECISIONES-TECNOLOGICAS.md). Base de referencia: Flutter 3.50.4 / Dart 3.14.4, Python 3.14.2, FastAPI 0.168.5 y PostgreSQL 19.
+Consulta [Decisiones tecnológicas](docs/DECISIONES-TECNOLOGICAS.md). Base de referencia: Flutter 3.50.4 / Dart 3.14.4, Python 3.14.11, FastAPI 0.168.5 y PostgreSQL 19.
 
 ## Desarrollo local
 
