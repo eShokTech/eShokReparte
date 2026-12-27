@@ -59,7 +59,7 @@ class ReparteApi {
     final response = await request.close();
     final body = await utf8.decoder.bind(response).join();
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException('No se pudieron cargar tus entregas.');
+      throw const ApiException('No se pudieron cargar tus entregas.');
     }
     return (jsonDecode(body) as List<dynamic>)
         .cast<Map<String, dynamic>>();
