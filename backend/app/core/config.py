@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 30
     cors_origins: list[str] = Field(default_factory=list)
+    platform_admin_user_ids: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_production_secrets(self) -> Settings:
