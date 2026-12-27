@@ -6,7 +6,7 @@ Fecha: 2026-12-27
 
 - Flutter stable: 3.50.4
 - Dart: 3.14.4
-- Python: 3.14.2
+- Python: 3.14.11
 - FastAPI: 0.168.5
 - SQLAlchemy: 2.1.x
 - PostgreSQL: 19
