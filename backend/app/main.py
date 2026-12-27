@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.app.api.auth import router as auth_router
 from backend.app.api.health import router as health_router
 from backend.app.core.config import settings
 from backend.app.db import engine
@@ -16,8 +17,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.1.0",
-    description="API de pedidos, repartidores y entregas del ecosistema eShok.",
+    version="0.2.0",
+    description="API de identidad, repartidores, pedidos y entregas del ecosistema eShok.",
     lifespan=lifespan,
 )
 
@@ -31,3 +32,4 @@ if settings.cors_origins:
     )
 
 app.include_router(health_router, prefix=settings.api_v1_prefix)
+app.include_router(auth_router, prefix=settings.api_v1_prefix)
