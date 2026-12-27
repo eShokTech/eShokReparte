@@ -34,7 +34,9 @@ class CourierDeliveryResponse(BaseModel):
 
 
 class DeliveryIncidentRequest(BaseModel):
-    reason: str = Field(pattern="^(recipient_unavailable|wrong_address|damaged_package|safety_concern|other)$")
+    reason: str = Field(
+        pattern="^(recipient_unavailable|wrong_address|damaged_package|safety_concern|other)$"
+    )
     note: str | None = Field(default=None, max_length=1000)
 
 
