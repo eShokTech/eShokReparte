@@ -170,7 +170,7 @@ class _AuthPageState extends State<AuthPage> {
                     borderRadius: BorderRadius.circular(24),
                   ),
                   child: Image.asset(
-                    'assets/brand/file_00000000ef1c9212abee914619804644.png',
+                    'assets/brand/eshok-reparte.png',
                     width: 68,
                     height: 68,
                     fit: BoxFit.contain,
