@@ -542,6 +542,8 @@ class _CourierDashboardState extends State<CourierDashboard> {
               },
             ),
             const SizedBox(height: 18),
+            CourierDeliveriesPanel(api: widget.api, token: widget.token),
+            const SizedBox(height: 18),
             const _TrustNote(),
           ],
         ),
@@ -588,6 +590,214 @@ class _TrustNote extends StatelessWidget {
                 'Tu seguridad importa. Los repartidores externos requieren verificación y aprobación antes de recibir pedidos. La ubicación se utilizará únicamente durante entregas activas y autorizadas.',
                 style: TextStyle(height: 1.45),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+class CourierDeliveriesPanel extends StatefulWidget {
+  const CourierDeliveriesPanel({
+    required this.api,
+    required this.token,
+    super.key,
+  });
+
+  final ReparteApi api;
+  final String token;
+
+  @override
+  State<CourierDeliveriesPanel> createState() => _CourierDeliveriesPanelState();
+}
+
+class _CourierDeliveriesPanelState extends State<CourierDeliveriesPanel> {
+  late Future<List<Map<String, dynamic>>> _available;
+  late Future<List<Map<String, dynamic>>> _mine;
+  final Set<String> _busy = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    _available = widget.api.availableDeliveries(widget.token);
+    _mine = widget.api.myDeliveries(widget.token);
+  }
+
+  Future<void> _refresh() async {
+    setState(_reload);
+    await Future.wait([_available, _mine]);
+  }
+
+  Future<void> _accept(Map<String, dynamic> order) async {
+    final id = order['id'] as String;
+    setState(() => _busy.add(id));
+    try {
+      await widget.api.acceptDelivery(widget.token, id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Entrega aceptada. ¡Vamos a la ruta!')),
+      );
+      await _refresh();
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _busy.remove(id));
+    }
+  }
+
+  Future<void> _advance(Map<String, dynamic> delivery) async {
+    final assignmentId = delivery['assignment_id'] as String?;
+    final current = delivery['assignment_status'] as String?;
+    if (assignmentId == null || current == null) return;
+    final next = switch (current) {
+      'accepted' => 'picked_up',
+      'picked_up' => 'in_transit',
+      'in_transit' => 'delivered',
+      _ => null,
+    };
+    if (next == null) return;
+    setState(() => _busy.add(assignmentId));
+    try {
+      await widget.api.updateDeliveryStatus(widget.token, assignmentId, next);
+      await _refresh();
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _busy.remove(assignmentId));
+    }
+  }
+
+  String _statusLabel(String? status) => switch (status) {
+        'accepted' => 'Aceptada',
+        'picked_up' => 'Paquete recogido',
+        'in_transit' => 'En camino',
+        'delivered' => 'Entregada',
+        _ => 'Disponible',
+      };
+
+  String _nextLabel(String? status) => switch (status) {
+        'accepted' => 'Confirmar recolección',
+        'picked_up' => 'Iniciar traslado',
+        'in_transit' => 'Marcar como entregada',
+        _ => 'Sin acciones',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Mis entregas', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                ),
+                IconButton(
+                  tooltip: 'Actualizar entregas',
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ],
+            ),
+            const Text('Pedidos disponibles y entregas en curso.', style: TextStyle(color: Color(0xFF716B7A))),
+            const SizedBox(height: 12),
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _mine,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const LinearProgressIndicator();
+                }
+                if (snapshot.hasError) {
+                  return const Text('No se pudieron cargar tus entregas.');
+                }
+                final active = (snapshot.data ?? const [])
+                    .where((item) => item['assignment_status'] != 'delivered')
+                    .toList();
+                if (active.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('EN CURSO', style: TextStyle(fontWeight: FontWeight.w800, color: EShokReparteApp.brand)),
+                    ...active.map((delivery) {
+                      final assignmentId = delivery['assignment_id'] as String? ?? '';
+                      final status = delivery['assignment_status'] as String?;
+                      final address = delivery['delivery_address'] as Map<String, dynamic>? ?? {};
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const CircleAvatar(child: Icon(Icons.local_shipping_outlined)),
+                        title: Text('Entrega ${(delivery['external_reference'] as String?) ?? (delivery['id'] as String).substring(0, 8)}'),
+                        subtitle: Text('${_statusLabel(status)} • ${address['label'] ?? address['address'] ?? 'Destino por confirmar'}'),
+                        trailing: _busy.contains(assignmentId)
+                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                            : IconButton(
+                                tooltip: _nextLabel(status),
+                                onPressed: () => _advance(delivery),
+                                icon: const Icon(Icons.arrow_forward_rounded),
+                              ),
+                      );
+                    }),
+                    const Divider(),
+                  ],
+                );
+              },
+            ),
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _available,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return const Text('No se pudieron consultar los pedidos disponibles.');
+                }
+                final orders = snapshot.data ?? const [];
+                if (orders.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text('No hay pedidos disponibles en este momento. Cuando estés conectado, aparecerán aquí.'),
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('PEDIDOS DISPONIBLES', style: TextStyle(fontWeight: FontWeight.w800, color: EShokReparteApp.brand)),
+                    ...orders.map((order) {
+                      final id = order['id'] as String;
+                      final pickup = order['pickup_address'] as Map<String, dynamic>? ?? {};
+                      final drop = order['delivery_address'] as Map<String, dynamic>? ?? {};
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const CircleAvatar(child: Icon(Icons.inventory_2_outlined)),
+                        title: Text('Pedido ${(order['external_reference'] as String?) ?? id.substring(0, 8)}'),
+                        subtitle: Text('Recoger: ${pickup['label'] ?? pickup['address'] ?? 'Dirección disponible al aceptar'}\nEntregar: ${drop['label'] ?? drop['address'] ?? 'Destino indicado en pedido'}'),
+                        isThreeLine: true,
+                        trailing: _busy.contains(id)
+                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                            : FilledButton(
+                                onPressed: () => _accept(order),
+                                child: const Text('Aceptar'),
+                              ),
+                      );
+                    }),
+                  ],
+                );
+              },
             ),
           ],
         ),
