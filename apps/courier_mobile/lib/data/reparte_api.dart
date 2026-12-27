@@ -139,5 +139,19 @@ class ReparteApi {
     );
   }
 
+  Future<void> reportDeliveryIncident(
+    String token,
+    String assignmentId,
+    String reason, {
+    String? note,
+  }) async {
+    await _request(
+      'POST',
+      '/couriers/me/deliveries/$assignmentId/incident',
+      token: token,
+      body: {'reason': reason, 'note': note},
+    );
+  }
+
   void close() => _client.close(force: true);
 }
