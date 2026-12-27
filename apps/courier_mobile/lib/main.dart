@@ -37,15 +37,33 @@ class _EShokReparteAppState extends State<EShokReparteApp> {
     try {
       final token = await _storage.read(key: _tokenKey);
       if (token != null && token.isNotEmpty) {
-        final user = await _api.currentUser(token);
-        if (!mounted) return;
-        setState(() {
-          _token = token;
-          _displayName = user['display_name'] as String? ?? 'Repartidor';
-        });
+        try {
+          final user = await _api.currentUser(token);
+          if (!mounted) return;
+          setState(() {
+            _token = token;
+            _displayName = user['display_name'] as String? ?? 'Repartidor';
+          });
+        } on ApiException catch (error) {
+          if (error.statusCode == 401) {
+            await _storage.delete(key: _tokenKey);
+          } else if (mounted) {
+            setState(() {
+              _token = token;
+              _displayName = 'Repartidor';
+            });
+          }
+        } on SocketException {
+          if (mounted) {
+            setState(() {
+              _token = token;
+              _displayName = 'Repartidor';
+            });
+          }
+        }
       }
     } catch (_) {
-      await _storage.delete(key: _tokenKey);
+      // A storage failure must not crash startup. The user can sign in again.
     } finally {
       if (mounted) setState(() => _restoringSession = false);
     }
