@@ -1,0 +1,83 @@
+eShokReparte
+RUTA OFICIAL DE DESARROLLO
+Fecha: 27 de diciembre de 2026
+Repositorio: https://github.com/eShokTech/eShokReparte
+Rama de trabajo: main
+
+OBJETIVO
+Completar la plataforma por fases, priorizando una aplicación Android funcional para repartidores. Las APK debug se utilizarán para pruebas antes de configurar la firma definitiva en la PC.
+
+FASE 1. BASE DE LA APLICACIÓN
+- Persistencia segura de sesión.
+- Restauración y validación de sesión al abrir la app.
+- Perfil completo del repartidor.
+- Expediente y documentación.
+- Estado de revisión y aprobación.
+- Mejoras de interfaz, validaciones y manejo de errores.
+
+FASE 2. CENTRO DE ENTREGAS
+- Pedidos disponibles.
+- Aceptar o rechazar pedidos.
+- Entregas asignadas.
+- Detalle del pedido, cliente, origen y destino.
+- Contacto e instrucciones.
+
+FASE 3. OPERACIÓN DE ENTREGA
+- Confirmar recogida.
+- Estado en camino.
+- Confirmar entrega.
+- Fotografías y evidencias.
+- Reportar incidencias.
+- Historial y tiempos.
+
+FASE 4. GPS Y MAPAS
+- Permisos de ubicación.
+- Seguimiento durante una entrega activa.
+- Ubicación en segundo plano.
+- Mapa para el repartidor.
+- Transmisión de ubicación al proveedor.
+- Visualización en vivo desde eShokFix.
+
+FASE 5. NOTIFICACIONES
+- Nuevos pedidos.
+- Asignaciones.
+- Cambios de estado.
+- Alertas de incidencias.
+- Notificaciones incluso con la app cerrada.
+
+FASE 6. SISTEMAS ADMINISTRATIVOS
+- Portal de proveedores.
+- Registro de repartidores internos.
+- Asignaciones de proveedores.
+- Consola de aprobación y suspensión.
+- Auditoría y reportes.
+
+FASE 7. INTEGRACIÓN Y PRUEBAS GENERALES
+- Integración con eShokFix y eShokProveedor.
+- Pruebas de seguridad.
+- Pruebas de conectividad intermitente.
+- Pruebas de GPS y consumo de batería.
+- Corrección de problemas y validación integral.
+
+FASE 8. APK DE PRUEBA
+- Compilación debug.
+- Instalación en teléfono de pruebas.
+- Pruebas de registro, perfil, disponibilidad y entregas.
+- Corrección de problemas detectados.
+- Nuevas APK conforme se completen módulos.
+
+HITO PARA LA PRIMERA APK FUNCIONAL
+Preparar la primera APK cuando las fases 1, 2 y 3 permitan recorrer:
+Crear cuenta -> enviar solicitud -> aprobar repartidor -> conectarse -> recibir pedido -> aceptar -> recoger -> entregar -> consultar historial.
+
+REGLAS DE DESARROLLO
+- No declarar una función terminada sin implementarla y probarla.
+- Mantener separadas las redes de repartidores externos e internos.
+- No permitir que un repartidor externo opere sin aprobación.
+- Compartir ubicación únicamente durante entregas activas y autorizadas.
+- Mantener auditoría de acciones sensibles.
+- La transición de APK debug a la primera APK firmada requerirá desinstalar la debug si las firmas no coinciden.
+- Conservar la misma clave definitiva para futuras actualizaciones.
+
+ORDEN ACTUAL
+Comenzar por la Fase 1. Después completar Fase 2 y Fase 3 antes de generar la primera APK funcional.
