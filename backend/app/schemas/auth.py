@@ -1,7 +1,8 @@
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 PhoneE164 = Annotated[str, StringConstraints(pattern=r"^\+[1-9]\d{7,14}$")]
 Password = Annotated[str, Field(min_length=10, max_length=128)]
