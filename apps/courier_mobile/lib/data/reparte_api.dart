@@ -59,7 +59,7 @@ class ReparteApi {
         'phone_e164': phone,
         'display_name': name,
         'password': password,
-        if (vehicleType != null) 'vehicle_type': vehicleType,
+        'vehicle_type': vehicleType,
       },
     );
   }
