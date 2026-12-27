@@ -358,6 +358,7 @@ class _CourierDashboardState extends State<CourierDashboard> {
 
   bool _availabilityBusy = false;
   bool _submitBusy = false;
+  int _deliveryPanelVersion = 0;
   String? _availabilityError;
 
   Future<void> _submitForReview() async {
@@ -382,7 +383,10 @@ class _CourierDashboardState extends State<CourierDashboard> {
     try {
       final updated = await widget.api.updateAvailability(widget.token, available);
       if (!mounted) return;
-      setState(() => _profile = Future.value(updated));
+      setState(() {
+        _profile = Future.value(updated);
+        _deliveryPanelVersion++;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(available ? 'Ahora estás disponible.' : 'Te desconectaste correctamente.')),
       );
@@ -542,7 +546,11 @@ class _CourierDashboardState extends State<CourierDashboard> {
               },
             ),
             const SizedBox(height: 18),
-            CourierDeliveriesPanel(api: widget.api, token: widget.token),
+            CourierDeliveriesPanel(
+              key: ValueKey(_deliveryPanelVersion),
+              api: widget.api,
+              token: widget.token,
+            ),
             const SizedBox(height: 18),
             const _TrustNote(),
           ],
