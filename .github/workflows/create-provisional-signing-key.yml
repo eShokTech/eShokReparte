@@ -1,0 +1,47 @@
+name: Create provisional Android signing key
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  create-key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate export password
+        env:
+          EXPORT_PASSWORD: ${{ secrets.KEYSTORE_EXPORT_PASSWORD }}
+        run: |
+          if [ -z "$EXPORT_PASSWORD" ] || [ "${#EXPORT_PASSWORD}" -lt 20 ]; then
+            echo "::error::Configura KEYSTORE_EXPORT_PASSWORD en Settings > Secrets and variables > Actions. Usa una contraseña larga y guárdala fuera de GitHub."
+            exit 1
+          fi
+
+      - name: Generate provisional keystore and encrypt it
+        env:
+          EXPORT_PASSWORD: ${{ secrets.KEYSTORE_EXPORT_PASSWORD }}
+        run: |
+          keytool -genkeypair -noprompt \
+            -keystore upload-keystore.jks \
+            -storetype JKS \
+            -storepass "$EXPORT_PASSWORD" \
+            -keypass "$EXPORT_PASSWORD" \
+            -alias eshokreparte-upload \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=eShokReparte Provisional, OU=Android, O=eShokTech, L=Reynosa, ST=Tamaulipas, C=MX"
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase "$EXPORT_PASSWORD" \
+            --symmetric --cipher-algo AES256 \
+            --output eshokreparte-provisional-keystore.jks.gpg \
+            upload-keystore.jks
+          rm -f upload-keystore.jks
+
+      - name: Upload encrypted keystore backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: eshokreparte-provisional-keystore-encrypted
+          path: eshokreparte-provisional-keystore.jks.gpg
+          if-no-files-found: error
+          retention-days: 90
