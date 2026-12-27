@@ -45,7 +45,10 @@ async def my_courier_profile(user: CurrentUser, session: SessionDep) -> CourierP
 async def submit_profile(user: CurrentUser, session: SessionDep) -> CourierProfileResponse:
     profile = await _courier_profile(user, session)
     if profile.verification_status not in {"draft", "needs_information", "rejected"}:
-        raise HTTPException(status_code=409, detail="Profile cannot be submitted in its current state")
+        raise HTTPException(
+            status_code=409,
+            detail="Profile cannot be submitted in its current state",
+        )
     if not profile.vehicle_type:
         raise HTTPException(status_code=422, detail="Vehicle type is required before review")
     profile.verification_status = "submitted"
