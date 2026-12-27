@@ -18,6 +18,7 @@ from backend.app.models.entities import (
 from backend.app.schemas.courier import (
     CourierDeliveryResponse,
     CourierProfileResponse,
+    DeliveryIncidentRequest,
     DeliveryStatusRequest,
 )
 
@@ -222,3 +223,42 @@ async def update_delivery_status(
     result = CourierDeliveryResponse.model_validate(order)
     return result.model_copy(update={"assignment_id": assignment.id,
                                      "assignment_status": assignment.status})
+
+
+@router.post("/me/deliveries/{assignment_id}/incident", status_code=status.HTTP_201_CREATED)
+async def report_delivery_incident(
+    assignment_id: UUID,
+    payload: DeliveryIncidentRequest,
+    user: CurrentUser,
+    session: SessionDep,
+) -> dict[str, str]:
+    profile = await _courier_profile(user, session)
+    assignment = await session.scalar(
+        select(DeliveryAssignment)
+        .where(DeliveryAssignment.id == assignment_id)
+        .where(DeliveryAssignment.courier_profile_id == profile.id)
+        .with_for_update()
+    )
+    if assignment is None:
+        raise HTTPException(status_code=404, detail="Delivery assignment not found")
+    if assignment.status not in {"accepted", "picked_up", "in_transit"}:
+        raise HTTPException(status_code=409, detail="Incident cannot be reported for this delivery")
+    session.add(DeliveryEvent(
+        order_id=assignment.order_id,
+        assignment_id=assignment.id,
+        actor_user_id=user.id,
+        event_type="delivery_issue_reported",
+        previous_status=assignment.status,
+        new_status=assignment.status,
+        details={"reason": payload.reason, "note": payload.note},
+    ))
+    session.add(AuditLog(
+        actor_user_id=user.id,
+        action="courier.delivery_incident_reported",
+        entity_type="delivery_assignment",
+        entity_id=str(assignment.id),
+        details={"reason": payload.reason},
+    ))
+    await session.commit()
+    return {"status": "reported"}
+}
