@@ -591,9 +591,9 @@ class _TrustNote extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.shield_outlined, color: EShokReparteApp.brand, size: 26),
-            const SizedBox(width: 12),
-            const Expanded(
+            Icon(Icons.shield_outlined, color: EShokReparteApp.brand, size: 26),
+            SizedBox(width: 12),
+            Expanded(
               child: Text(
                 'Tu seguridad importa. Los repartidores externos requieren verificación y aprobación antes de recibir pedidos. La ubicación se utilizará únicamente durante entregas activas y autorizadas.',
                 style: TextStyle(height: 1.45),
