@@ -34,6 +34,18 @@ Empleado o colaborador de un establecimiento. El proveedor lo registra, administ
 Repositorio recién creado. La selección de frameworks, proveedor de mapas, servicios de notificaciones, pagos y despliegue debe documentarse antes de comprometer integraciones irreversibles.
 
 
+## API de identidad (primera entrega funcional)
+
+La API ya ofrece registro e inicio de sesión para repartidores externos:
+
+- `POST /api/v1/auth/register`: crea la cuenta y un perfil externo en estado `draft`.
+- `POST /api/v1/auth/login`: valida teléfono E.164 y contraseña.
+- `GET /api/v1/auth/me`: devuelve la identidad de la sesión mediante Bearer token.
+- Contraseñas con hash Argon2 y tokens de acceso JWT de corta duración.
+- Los registros externos comienzan sin disponibilidad y no pueden recibir pedidos hasta ser verificados y aprobados.
+
+El registro todavía no equivale a aprobación: el proceso de revisión documental y aprobación humana se implementará como flujo separado. No se habilitan repartidores internos desde el registro público.
+
 ## Estado del desarrollo
 
 - API FastAPI inicial en `backend/app`.
