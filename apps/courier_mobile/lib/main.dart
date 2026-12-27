@@ -1,14 +1,45 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'data/reparte_api.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const EShokReparteApp());
 }
 
-class EShokReparteApp extends StatelessWidget {
+class EShokReparteApp extends StatefulWidget {
   const EShokReparteApp({super.key});
 
   static const brand = Color(0xFF6C4AB6);
+
+  @override
+  State<EShokReparteApp> createState() => _EShokReparteAppState();
+}
+
+class _EShokReparteAppState extends State<EShokReparteApp> {
+  final ReparteApi _api = ReparteApi();
+  String? _token;
+  String _displayName = '';
+
+  @override
+  void dispose() {
+    _api.close();
+    super.dispose();
+  }
+
+  void _authenticated(String token, String displayName) {
+    setState(() {
+      _token = token;
+      _displayName = displayName;
+    });
+  }
+
+  void _logout() {
+    setState(() {
+      _token = null;
+      _displayName = '';
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,34 +69,98 @@ class EShokReparteApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const CourierWelcomePage(),
+      home: _token == null
+          ? AuthPage(api: _api, onAuthenticated: _authenticated)
+          : CourierDashboard(
+              api: _api,
+              token: _token!,
+              displayName: _displayName,
+              onLogout: _logout,
+            ),
     );
   }
 }
 
-class CourierWelcomePage extends StatelessWidget {
-  const CourierWelcomePage({super.key});
+class AuthPage extends StatefulWidget {
+  const AuthPage({
+    required this.api,
+    required this.onAuthenticated,
+    super.key,
+  });
+
+  final ReparteApi api;
+  final void Function(String token, String displayName) onAuthenticated;
+
+  @override
+  State<AuthPage> createState() => _AuthPageState();
+}
+
+class _AuthPageState extends State<AuthPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _phone = TextEditingController(text: '+52');
+  final _password = TextEditingController();
+  bool _registerMode = true;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = _registerMode
+          ? await widget.api.register(
+              phone: _phone.text.trim(),
+              name: _name.text.trim(),
+              password: _password.text,
+            )
+          : await widget.api.login(
+              phone: _phone.text.trim(),
+              password: _password.text,
+            );
+      final user = result['user'] as Map<String, dynamic>;
+      widget.onAuthenticated(
+        result['access_token'] as String,
+        user['display_name'] as String,
+      );
+    } on ApiException catch (error) {
+      setState(() => _error = error.message);
+    } on SocketException {
+      setState(() {
+        _error = 'No se pudo conectar con eShokReparte. Verifica la dirección del servidor.';
+      });
+    } catch (_) {
+      setState(() => _error = 'Ocurrió un error inesperado. Intenta de nuevo.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'eShokReparte',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
+            constraints: const BoxConstraints(maxWidth: 480),
             child: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(24, 36, 24, 28),
               children: [
-                const SizedBox(height: 32),
                 Container(
                   width: 76,
                   height: 76,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: const Color(0xFFEDE6FA),
                     borderRadius: BorderRadius.circular(24),
@@ -73,73 +168,337 @@ class CourierWelcomePage extends StatelessWidget {
                   child: const Icon(
                     Icons.delivery_dining_rounded,
                     color: EShokReparteApp.brand,
-                    size: 42,
+                    size: 44,
                   ),
                 ),
                 const SizedBox(height: 28),
                 Text(
-                  'Tus entregas, bajo control.',
+                  _registerMode ? 'Únete a la ruta.' : 'Qué bueno verte.',
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w900,
-                        height: 1.12,
+                        letterSpacing: -0.8,
                       ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Text(
-                  'Una plataforma para repartidores verificados, '
-                  'proveedores y entregas con seguimiento responsable.',
+                  _registerMode
+                      ? 'Crea tu cuenta de repartidor. Tu perfil pasará por revisión antes de recibir entregas.'
+                      : 'Inicia sesión para consultar tu perfil de repartidor.',
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: const Color(0xFF716B7A),
-                        height: 1.5,
+                        height: 1.45,
                       ),
                 ),
-                const SizedBox(height: 28),
-                Card(
+                const SizedBox(height: 24),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: true, label: Text('Crear cuenta')),
+                    ButtonSegment(value: false, label: Text('Iniciar sesión')),
+                  ],
+                  selected: {_registerMode},
+                  onSelectionChanged: _busy
+                      ? null
+                      : (selection) => setState(() {
+                            _registerMode = selection.first;
+                            _error = null;
+                          }),
+                ),
+                const SizedBox(height: 20),
+                Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      if (_registerMode) ...[
+                        TextFormField(
+                          controller: _name,
+                          textCapitalization: TextCapitalization.words,
+                          decoration: const InputDecoration(
+                            labelText: 'Nombre completo',
+                            prefixIcon: Icon(Icons.person_outline),
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (value) => (value == null || value.trim().length < 2)
+                              ? 'Escribe tu nombre'
+                              : null,
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      TextFormField(
+                        controller: _phone,
+                        keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(
+                          labelText: 'Teléfono con código de país',
+                          hintText: '+52 899 123 4567',
+                          prefixIcon: Icon(Icons.phone_outlined),
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) {
+                          final phone = value?.replaceAll(RegExp(r'\s+'), '') ?? '';
+                          return RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phone)
+                              ? null
+                              : 'Usa formato internacional, por ejemplo +528991234567';
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _password,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Contraseña',
+                          prefixIcon: Icon(Icons.lock_outline),
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) => (value == null ||
+                                value.isEmpty ||
+                                (_registerMode && value.length < 10))
+                            ? (_registerMode
+                                ? 'Usa al menos 10 caracteres'
+                                : 'Escribe tu contraseña')
+                            : null,
+                      ),
+                    ],
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFEDEA),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(color: Color(0xFF9B3026)),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: _busy ? null : _submit,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(54),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: _busy
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(_registerMode ? 'Crear mi cuenta' : 'Entrar'),
+                ),
+                const SizedBox(height: 20),
+                const _TrustNote(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class CourierDashboard extends StatefulWidget {
+  const CourierDashboard({
+    required this.api,
+    required this.token,
+    required this.displayName,
+    required this.onLogout,
+    super.key,
+  });
+
+  final ReparteApi api;
+  final String token;
+  final String displayName;
+  final VoidCallback onLogout;
+
+  @override
+  State<CourierDashboard> createState() => _CourierDashboardState();
+}
+
+class _CourierDashboardState extends State<CourierDashboard> {
+  late Future<Map<String, dynamic>> _profile;
+
+  @override
+  void initState() {
+    super.initState();
+    _profile = widget.api.courierProfile(widget.token);
+  }
+
+  Future<void> _refresh() async {
+    final next = widget.api.courierProfile(widget.token);
+    setState(() => _profile = next);
+    await next;
+  }
+
+  String _verificationLabel(String? status) => switch (status) {
+        'draft' => 'Registro iniciado',
+        'submitted' => 'Solicitud enviada',
+        'under_review' => 'En revisión',
+        'needs_information' => 'Falta información',
+        'approved' => 'Verificado',
+        'rejected' => 'No aprobado',
+        'suspended' => 'Suspendido',
+        'revoked' => 'Revocado',
+        _ => 'Estado no disponible',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('eShokReparte', style: TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          IconButton(
+            tooltip: 'Cerrar sesión',
+            onPressed: widget.onLogout,
+            icon: const Icon(Icons.logout_rounded),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            Text(
+              'Hola, ${widget.displayName.split(' ').first}.',
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Este es el estado actual de tu perfil de repartidor.',
+              style: TextStyle(color: Color(0xFF716B7A)),
+            ),
+            const SizedBox(height: 22),
+            FutureBuilder<Map<String, dynamic>>(
+              future: _profile,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: Padding(
+                    padding: EdgeInsets.all(32),
+                    child: CircularProgressIndicator(),
+                  ));
+                }
+                if (snapshot.hasError) {
+                  return Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        children: [
+                          const Icon(Icons.cloud_off_outlined, size: 36),
+                          const SizedBox(height: 10),
+                          const Text('No pudimos cargar tu perfil.'),
+                          TextButton(onPressed: _refresh, child: const Text('Reintentar')),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+                final profile = snapshot.data!;
+                final status = profile['verification_status'] as String?;
+                final approved = status == 'approved';
+                return Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Row(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          Icons.shield_outlined,
-                          color: EShokReparteApp.brand,
-                          size: 28,
+                        Row(
+                          children: [
+                            Icon(
+                              approved ? Icons.verified_rounded : Icons.pending_actions_rounded,
+                              color: approved ? Colors.green : EShokReparteApp.brand,
+                              size: 30,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                _verificationLabel(status),
+                                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Primero, confianza y seguridad',
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w800),
-                              ),
-                              const SizedBox(height: 6),
-                              const Text(
-                                'La activación de repartidores externos '
-                                'requiere verificación y aprobación. '
-                                'La ubicación solo se utilizará durante '
-                                'entregas activas y autorizadas.',
-                              ),
-                            ],
-                          ),
+                        const SizedBox(height: 14),
+                        Text(
+                          approved
+                              ? 'Tu perfil está aprobado. La disponibilidad se habilitará en la siguiente etapa.'
+                              : 'Aún no puedes recibir entregas. El equipo debe revisar y aprobar tu perfil.',
+                          style: const TextStyle(height: 1.45),
+                        ),
+                        const Divider(height: 28),
+                        _InfoRow(label: 'Tipo de cuenta', value: 'Repartidor externo'),
+                        _InfoRow(
+                          label: 'Vehículo',
+                          value: (profile['vehicle_type'] as String?) ?? 'Sin especificar',
+                        ),
+                        _InfoRow(
+                          label: 'Disponibilidad',
+                          value: profile['availability'] == 'available' ? 'Disponible' : 'Desconectado',
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'Versión inicial de la aplicación',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: const Color(0xFF898391),
-                      ),
-                ),
-              ],
+                );
+              },
             ),
-          ),
+            const SizedBox(height: 18),
+            const _TrustNote(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: const TextStyle(color: Color(0xFF716B7A)))),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
+
+class _TrustNote extends StatelessWidget {
+  const _TrustNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.shield_outlined, color: EShokReparteApp.brand, size: 26),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text(
+                'Tu seguridad importa. Los repartidores externos requieren verificación y aprobación antes de recibir pedidos. La ubicación se utilizará únicamente durante entregas activas y autorizadas.',
+                style: TextStyle(height: 1.45),
+              ),
+            ),
+          ],
         ),
       ),
     );
