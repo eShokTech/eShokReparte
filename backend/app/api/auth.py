@@ -54,6 +54,18 @@ async def current_user(
 CurrentUser = Annotated[User, Depends(current_user)]
 
 
+async def require_platform_admin(user: CurrentUser) -> User:
+    if str(user.id) not in settings.platform_admin_user_ids:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform administrator access required",
+        )
+    return user
+
+
+PlatformAdmin = Annotated[User, Depends(require_platform_admin)]
+
+
 def token_response(user: User) -> TokenResponse:
     return TokenResponse(
         access_token=create_access_token(user.id),
