@@ -1,0 +1,138 @@
+name: eShokReparte Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión de la app, por ejemplo 0.1.1"
+        required: true
+        type: string
+      prerelease:
+        description: "Marcar como versión preliminar"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Validate version
+        shell: bash
+        run: |
+          if ! [[ "${{ inputs.version }}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "La versión debe tener formato X.Y.Z"
+            exit 1
+          fi
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.4"
+          channel: stable
+          cache: true
+
+      - name: Generate Android project
+        working-directory: apps/courier_mobile
+        run: flutter create --platforms=android --org com.eshoktech --project-name eshok_reparte_courier .
+
+      - name: Prepare brand asset
+        working-directory: apps/courier_mobile
+        run: |
+          mkdir -p assets/brand
+          cp ../../assets/brand/file_00000000ef1c9212abee914619804644.png assets/brand/eshok-reparte.png
+
+      - name: Install dependencies
+        working-directory: apps/courier_mobile
+        run: flutter pub get
+
+      - name: Configure Android signing
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+        working-directory: apps/courier_mobile
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          echo "$KEYSTORE_B64" | base64 --decode > android/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=$STORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          if "signingConfigs" in s:
+              raise SystemExit("El archivo ya contiene signingConfigs; revisar manualmente.")
+          marker = "    buildTypes {"
+          if marker not in s:
+              raise SystemExit("No se encontró buildTypes en build.gradle.kts")
+          block = """    val keystoreProperties = java.util.Properties()
+              val keystorePropertiesFile = rootProject.file("key.properties")
+              if (keystorePropertiesFile.exists()) {
+                  keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+              }
+
+              signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties["keyAlias"] as String
+                      keyPassword = keystoreProperties["keyPassword"] as String
+                      storeFile = file(keystoreProperties["storeFile"] as String)
+                      storePassword = keystoreProperties["storePassword"] as String
+                  }
+              }
+
+          """
+          s = s.replace(marker, block + marker, 1)
+          s = s.replace('getByName("release") {', 'getByName("release") {\n            signingConfig = signingConfigs.getByName("release")', 1)
+          p.write_text(s)
+          PY
+
+      - name: Build release APK
+        working-directory: apps/courier_mobile
+        run: |
+          if [ -f android/key.properties ]; then
+            flutter build apk --release --build-name "${{ inputs.version }}" --build-number "${{ github.run_number }}"
+          else
+            echo "::error::Faltan secretos de firma. No se generará un APK de release sin firma."
+            exit 1
+          fi
+
+      - name: Generate update metadata
+        working-directory: apps/courier_mobile
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          SHA=$(sha256sum "$APK" | awk '{print $1}')
+          cat > build/app/outputs/flutter-apk/latest.json <<EOF
+          {
+            "version": "${{ inputs.version }}",
+            "build": "${{ github.run_number }}",
+            "apk": "eShokReparte-${{ inputs.version }}.apk",
+            "sha256": "$SHA"
+          }
+          EOF
+          cp "$APK" "build/app/outputs/flutter-apk/eShokReparte-${{ inputs.version }}.apk"
+          rm -f android/upload-keystore.jks android/key.properties
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FLAGS=()
+          if [ "${{ inputs.prerelease }}" = "true" ]; then FLAGS+=(--prerelease); fi
+          gh release create "v${{ inputs.version }}" \
+            "apps/courier_mobile/build/app/outputs/flutter-apk/eShokReparte-${{ inputs.version }}.apk" \
+            "apps/courier_mobile/build/app/outputs/flutter-apk/latest.json" \
+            --title "eShokReparte v${{ inputs.version }}" \
+            --generate-notes "${FLAGS[@]}"
