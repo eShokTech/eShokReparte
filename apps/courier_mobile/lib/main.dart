@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'data/reparte_api.dart';
@@ -121,12 +123,12 @@ class _AuthPageState extends State<AuthPage> {
     try {
       final result = _registerMode
           ? await widget.api.register(
-              phone: _phone.text.trim(),
+              phone: _phone.text.replaceAll(RegExp(r'\\s+'), ''),
               name: _name.text.trim(),
               password: _password.text,
             )
           : await widget.api.login(
-              phone: _phone.text.trim(),
+              phone: _phone.text.replaceAll(RegExp(r'\\s+'), ''),
               password: _password.text,
             );
       final user = result['user'] as Map<String, dynamic>;
