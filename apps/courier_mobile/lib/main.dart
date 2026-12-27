@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'data/reparte_api.dart';
 
@@ -20,8 +21,35 @@ class EShokReparteApp extends StatefulWidget {
 
 class _EShokReparteAppState extends State<EShokReparteApp> {
   final ReparteApi _api = ReparteApi();
+  static const _storage = FlutterSecureStorage();
+  static const _tokenKey = 'courier_access_token';
   String? _token;
   String _displayName = '';
+  bool _restoringSession = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    try {
+      final token = await _storage.read(key: _tokenKey);
+      if (token != null && token.isNotEmpty) {
+        final user = await _api.currentUser(token);
+        if (!mounted) return;
+        setState(() {
+          _token = token;
+          _displayName = user['display_name'] as String? ?? 'Repartidor';
+        });
+      }
+    } catch (_) {
+      await _storage.delete(key: _tokenKey);
+    } finally {
+      if (mounted) setState(() => _restoringSession = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -29,14 +57,18 @@ class _EShokReparteAppState extends State<EShokReparteApp> {
     super.dispose();
   }
 
-  void _authenticated(String token, String displayName) {
+  Future<void> _authenticated(String token, String displayName) async {
+    await _storage.write(key: _tokenKey, value: token);
+    if (!mounted) return;
     setState(() {
       _token = token;
       _displayName = displayName;
     });
   }
 
-  void _logout() {
+  Future<void> _logout() async {
+    await _storage.delete(key: _tokenKey);
+    if (!mounted) return;
     setState(() {
       _token = null;
       _displayName = '';
@@ -71,9 +103,11 @@ class _EShokReparteAppState extends State<EShokReparteApp> {
           ),
         ),
       ),
-      home: _token == null
-          ? AuthPage(api: _api, onAuthenticated: _authenticated)
-          : CourierDashboard(
+      home: _restoringSession
+          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          : _token == null
+              ? AuthPage(api: _api, onAuthenticated: _authenticated)
+              : CourierDashboard(
               api: _api,
               token: _token!,
               displayName: _displayName,
@@ -91,7 +125,7 @@ class AuthPage extends StatefulWidget {
   });
 
   final ReparteApi api;
-  final void Function(String token, String displayName) onAuthenticated;
+  final Future<void> Function(String token, String displayName) onAuthenticated;
 
   @override
   State<AuthPage> createState() => _AuthPageState();
@@ -134,7 +168,7 @@ class _AuthPageState extends State<AuthPage> {
               password: _password.text,
             );
       final user = result['user'] as Map<String, dynamic>;
-      widget.onAuthenticated(
+      await widget.onAuthenticated(
         result['access_token'] as String,
         user['display_name'] as String,
       );
@@ -335,7 +369,7 @@ class CourierDashboard extends StatefulWidget {
   final ReparteApi api;
   final String token;
   final String displayName;
-  final VoidCallback onLogout;
+  final Future<void> Function() onLogout;
 
   @override
   State<CourierDashboard> createState() => _CourierDashboardState();
