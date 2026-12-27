@@ -94,7 +94,15 @@ async def available_deliveries(
         .order_by(DeliveryOrder.created_at.asc())
         .limit(50)
     )
-    return [CourierDeliveryResponse.model_validate(order) for order in orders.all()]
+    return [
+        CourierDeliveryResponse.model_validate(order).model_copy(
+            update={
+                "pickup_address": {"label": "Punto de recolección (detalles al aceptar)"},
+                "delivery_address": {"label": "Zona de entrega (detalles al aceptar)"},
+            }
+        )
+        for order in orders.all()
+    ]
 
 
 @router.get("/me/deliveries", response_model=list[CourierDeliveryResponse])
