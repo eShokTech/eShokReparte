@@ -1,3 +1,4 @@
+from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -27,7 +28,7 @@ class CourierDeliveryResponse(BaseModel):
     pickup_address: dict
     delivery_address: dict
     instructions: str | None
-    declared_value: str | None = None
+    declared_value: Decimal | None = None
     assignment_id: UUID | None = None
     assignment_status: str | None = None
 
