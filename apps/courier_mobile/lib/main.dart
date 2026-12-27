@@ -46,7 +46,7 @@ class _EShokReparteAppState extends State<EShokReparteApp> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: brand,
+      seedColor: EShokReparteApp.brand,
       brightness: Brightness.light,
     );
 
@@ -103,6 +103,7 @@ class _AuthPageState extends State<AuthPage> {
   final _phone = TextEditingController(text: '+52');
   final _password = TextEditingController();
   bool _registerMode = true;
+  String _vehicleType = 'motorcycle';
   bool _busy = false;
   String? _error;
 
@@ -126,6 +127,7 @@ class _AuthPageState extends State<AuthPage> {
               phone: _phone.text.replaceAll(RegExp(r'\s+'), ''),
               name: _name.text.trim(),
               password: _password.text,
+              vehicleType: _vehicleType,
             )
           : await widget.api.login(
               phone: _phone.text.replaceAll(RegExp(r'\s+'), ''),
@@ -223,6 +225,23 @@ class _AuthPageState extends State<AuthPage> {
                           validator: (value) => (value == null || value.trim().length < 2)
                               ? 'Escribe tu nombre'
                               : null,
+                        ),
+                        const SizedBox(height: 14),
+                        DropdownButtonFormField<String>(
+                          value: _vehicleType,
+                          decoration: const InputDecoration(
+                            labelText: 'Tipo de vehículo',
+                            prefixIcon: Icon(Icons.delivery_dining_outlined),
+                            border: OutlineInputBorder(),
+                          ),
+                          items: const [
+                            DropdownMenuItem(value: 'motorcycle', child: Text('Motocicleta')),
+                            DropdownMenuItem(value: 'bicycle', child: Text('Bicicleta')),
+                            DropdownMenuItem(value: 'car', child: Text('Automóvil')),
+                            DropdownMenuItem(value: 'van', child: Text('Camioneta')),
+                            DropdownMenuItem(value: 'walking', child: Text('A pie')),
+                          ],
+                          onChanged: _busy ? null : (value) { if (value != null) setState(() => _vehicleType = value); },
                         ),
                         const SizedBox(height: 14),
                       ],
@@ -338,7 +357,22 @@ class _CourierDashboardState extends State<CourierDashboard> {
   }
 
   bool _availabilityBusy = false;
+  bool _submitBusy = false;
   String? _availabilityError;
+
+  Future<void> _submitForReview() async {
+    setState(() { _submitBusy = true; _availabilityError = null; });
+    try {
+      final updated = await widget.api.submitProfile(widget.token);
+      if (mounted) setState(() => _profile = Future.value(updated));
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _availabilityError = error.message);
+    } on SocketException {
+      if (mounted) setState(() => _availabilityError = 'No se pudo conectar con el servidor.');
+    } finally {
+      if (mounted) setState(() => _submitBusy = false);
+    }
+  }
 
   Future<void> _setAvailability(bool available) async {
     setState(() {
@@ -474,6 +508,17 @@ class _CourierDashboardState extends State<CourierDashboard> {
                           value: profile['availability'] == 'available' ? 'Disponible' : 'Desconectado',
                         ),
                         const SizedBox(height: 14),
+                        if (status == 'draft' || status == 'needs_information' || status == 'rejected')
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: _submitBusy ? null : _submitForReview,
+                              icon: _submitBusy
+                                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                  : const Icon(Icons.send_rounded),
+                              label: const Text('Enviar perfil a revisión'),
+                            ),
+                          ),
                         if (_availabilityError != null) ...[
                           Text(_availabilityError!, style: const TextStyle(color: Color(0xFFB3261E))),
                           const SizedBox(height: 8),
