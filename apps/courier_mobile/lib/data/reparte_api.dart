@@ -79,5 +79,13 @@ class ReparteApi {
     return _request('GET', '/couriers/me', token: token);
   }
 
+  Future<Map<String, dynamic>> updateAvailability(String token, bool available) {
+    return _request(
+      'PATCH',
+      '/couriers/me/availability?available=$available',
+      token: token,
+    );
+  }
+
   void close() => _client.close(force: true);
 }
