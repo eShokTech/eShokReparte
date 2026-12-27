@@ -40,7 +40,10 @@ async def create_delivery_order(
         .where(OrganizationMember.status == "active")
     )
     if membership is None or membership.role not in MANAGER_ROLES:
-        raise HTTPException(status_code=403, detail="Organization delivery management access required")
+        raise HTTPException(
+            status_code=403,
+            detail="Organization delivery management access required",
+        )
 
     organization = await session.get(Organization, organization_id)
     if organization is None or organization.status != "active":
