@@ -40,6 +40,11 @@ jobs:
       - name: Generate Android platform project
         working-directory: apps/courier_mobile
         run: flutter create --platforms=android --org com.eshoktech --project-name eshok_reparte_courier .
+      - name: Prepare official brand asset
+        working-directory: apps/courier_mobile
+        run: |
+          mkdir -p assets/brand
+          cp ../../assets/brand/file_00000000ef1c9212abee914619804644.png assets/brand/eshok-reparte.png
       - name: Dependencies
         working-directory: apps/courier_mobile
         run: flutter pub get
