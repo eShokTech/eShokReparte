@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,7 +15,9 @@ async def liveness() -> dict[str, str]:
 
 
 @router.get("/health/ready", summary="Readiness probe")
-async def readiness(session: AsyncSession = Depends(get_session)) -> dict[str, str]:
+async def readiness(
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, str]:
     try:
         await session.execute(text("SELECT 1"))
     except Exception as exc:
