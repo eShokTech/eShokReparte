@@ -261,4 +261,3 @@ async def report_delivery_incident(
     ))
     await session.commit()
     return {"status": "reported"}
-}
