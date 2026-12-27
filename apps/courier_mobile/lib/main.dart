@@ -685,6 +685,51 @@ class _CourierDeliveriesPanelState extends State<CourierDeliveriesPanel> {
     }
   }
 
+  Future<void> _reportIncident(String assignmentId) async {
+    const reasons = <String, String>{
+      'recipient_unavailable': 'Destinatario no disponible',
+      'wrong_address': 'Dirección incorrecta',
+      'damaged_package': 'Paquete dañado',
+      'safety_concern': 'Problema de seguridad',
+      'other': 'Otro problema',
+    };
+    final reason = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
+              child: Text('Reportar un problema', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            ),
+            ...reasons.entries.map((entry) => ListTile(
+              title: Text(entry.value),
+              onTap: () => Navigator.pop(context, entry.key),
+            )),
+          ],
+        ),
+      ),
+    );
+    if (reason == null || !mounted) return;
+    setState(() => _busy.add(assignmentId));
+    try {
+      await widget.api.reportDeliveryIncident(widget.token, assignmentId, reason);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Incidencia enviada al equipo de soporte.')),
+      );
+      await _refresh();
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _busy.remove(assignmentId));
+    }
+  }
+
   String _statusLabel(String? status) => switch (status) {
         'accepted' => 'Aceptada',
         'picked_up' => 'Paquete recogido',
@@ -750,10 +795,20 @@ class _CourierDeliveriesPanelState extends State<CourierDeliveriesPanel> {
                         subtitle: Text('${_statusLabel(status)} • ${address['label'] ?? address['address'] ?? 'Destino por confirmar'}'),
                         trailing: _busy.contains(assignmentId)
                             ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                            : IconButton(
-                                tooltip: _nextLabel(status),
-                                onPressed: () => _advance(delivery),
-                                icon: const Icon(Icons.arrow_forward_rounded),
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Reportar problema',
+                                    onPressed: () => _reportIncident(assignmentId),
+                                    icon: const Icon(Icons.report_problem_outlined),
+                                  ),
+                                  IconButton(
+                                    tooltip: _nextLabel(status),
+                                    onPressed: () => _advance(delivery),
+                                    icon: const Icon(Icons.arrow_forward_rounded),
+                                  ),
+                                ],
                               ),
                       );
                     }),
