@@ -91,5 +91,42 @@ class ReparteApi {
     );
   }
 
+  Future<List<Map<String, dynamic>>> availableDeliveries(String token) async {
+    final result = await _request('GET', '/couriers/me/deliveries/available', token: token);
+    return (result['items'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+  }
+
+  Future<List<Map<String, dynamic>>> myDeliveries(String token) async {
+    final uri = Uri.parse('${baseUrl.replaceFirst(RegExp(r'/+
+}
+), '')}/couriers/me/deliveries');
+    final request = await _client.getUrl(uri);
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    final response = await request.close();
+    final body = await utf8.decoder.bind(response).join();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException('No se pudieron cargar tus entregas.');
+    }
+    return (jsonDecode(body) as List<dynamic>).cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> acceptDelivery(String token, String orderId) {
+    return _request('POST', '/couriers/me/deliveries/$orderId/accept', token: token);
+  }
+
+  Future<Map<String, dynamic>> updateDeliveryStatus(
+    String token,
+    String assignmentId,
+    String status,
+  ) {
+    return _request(
+      'PATCH',
+      '/couriers/me/deliveries/$assignmentId/status',
+      token: token,
+      body: {'status': status},
+    );
+  }
+
   void close() => _client.close(force: true);
 }
