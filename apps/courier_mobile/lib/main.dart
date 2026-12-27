@@ -167,10 +167,11 @@ class _AuthPageState extends State<AuthPage> {
                     color: const Color(0xFFEDE6FA),
                     borderRadius: BorderRadius.circular(24),
                   ),
-                  child: const Icon(
-                    Icons.delivery_dining_rounded,
-                    color: EShokReparteApp.brand,
-                    size: 44,
+                  child: Image.asset(
+                    'assets/brand/file_00000000ef1c9212abee914619804644.png',
+                    width: 68,
+                    height: 68,
+                    fit: BoxFit.contain,
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -336,6 +337,32 @@ class _CourierDashboardState extends State<CourierDashboard> {
     await next;
   }
 
+  bool _availabilityBusy = false;
+  String? _availabilityError;
+
+  Future<void> _setAvailability(bool available) async {
+    setState(() {
+      _availabilityBusy = true;
+      _availabilityError = null;
+    });
+    try {
+      final updated = await widget.api.updateAvailability(widget.token, available);
+      if (!mounted) return;
+      setState(() => _profile = Future.value(updated));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(available ? 'Ahora estás disponible.' : 'Te desconectaste correctamente.')),
+      );
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _availabilityError = error.message);
+    } on SocketException {
+      if (mounted) setState(() => _availabilityError = 'No se pudo conectar con el servidor.');
+    } catch (_) {
+      if (mounted) setState(() => _availabilityError = 'No se pudo actualizar tu disponibilidad.');
+    } finally {
+      if (mounted) setState(() => _availabilityBusy = false);
+    }
+  }
+
   String _verificationLabel(String? status) => switch (status) {
         'draft' => 'Registro iniciado',
         'submitted' => 'Solicitud enviada',
@@ -432,7 +459,7 @@ class _CourierDashboardState extends State<CourierDashboard> {
                         const SizedBox(height: 14),
                         Text(
                           approved
-                              ? 'Tu perfil está aprobado. La disponibilidad se habilitará en la siguiente etapa.'
+                              ? 'Tu perfil está aprobado. Puedes activar tu disponibilidad cuando estés listo para trabajar.'
                               : 'Aún no puedes recibir entregas. El equipo debe revisar y aprobar tu perfil.',
                           style: const TextStyle(height: 1.45),
                         ),
@@ -445,6 +472,23 @@ class _CourierDashboardState extends State<CourierDashboard> {
                         _InfoRow(
                           label: 'Disponibilidad',
                           value: profile['availability'] == 'available' ? 'Disponible' : 'Desconectado',
+                        ),
+                        const SizedBox(height: 14),
+                        if (_availabilityError != null) ...[
+                          Text(_availabilityError!, style: const TextStyle(color: Color(0xFFB3261E))),
+                          const SizedBox(height: 8),
+                        ],
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: approved && !_availabilityBusy
+                                ? () => _setAvailability(profile['availability'] != 'available')
+                                : null,
+                            icon: _availabilityBusy
+                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                : Icon(profile['availability'] == 'available' ? Icons.pause_circle_outline : Icons.play_circle_outline),
+                            label: Text(profile['availability'] == 'available' ? 'Desconectarme' : 'Conectarme'),
+                          ),
                         ),
                       ],
                     ),
