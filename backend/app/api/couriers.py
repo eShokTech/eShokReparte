@@ -19,7 +19,10 @@ async def my_courier_profile(user: CurrentUser, session: SessionDep) -> CourierP
         select(CourierProfile).where(CourierProfile.user_id == user.id)
     )
     if profile is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Courier profile not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Courier profile not found",
+        )
     return CourierProfileResponse.model_validate(profile)
 
 
