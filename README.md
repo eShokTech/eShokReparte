@@ -43,6 +43,8 @@ La API ya ofrece registro e inicio de sesión para repartidores externos:
 - `GET /api/v1/auth/me`: devuelve la identidad de la sesión mediante Bearer token.
 - `GET /api/v1/couriers/me`: consulta el perfil y su estado de verificación.
 - `PATCH /api/v1/couriers/me/availability?available=true|false`: solo permite conectarse a perfiles aprobados.
+- La app Android ya permite activar y desactivar la disponibilidad desde el panel; el control permanece bloqueado hasta que el perfil esté aprobado.
+- El logotipo que se acaba de cargar se utiliza en la pantalla de acceso de la app Android.
 - Contraseñas con hash Argon2 y tokens de acceso JWT de corta duración.
 - Los registros externos comienzan sin disponibilidad y no pueden recibir pedidos hasta ser verificados y aprobados.
 
@@ -91,4 +93,4 @@ flutter build apk --debug
 
 En un teléfono físico, pasa la IP o dominio del servidor, por ejemplo `--dart-define=ESHOK_API_URL=https://api.tudominio.com/api/v1`. No uses HTTP sin TLS en producción.
 
-La primera migración de base de datos debe aplicarse con `alembic upgrade head` antes de habilitar endpoints que consulten las tablas. La aplicación todavía no está lista para producción: faltan autenticación, autorización multiempresa, flujos de verificación, pedidos, tracking, notificaciones y despliegue seguro.
+La primera migración de base de datos debe aplicarse con `alembic upgrade head` antes de habilitar endpoints que consulten las tablas. La aplicación todavía no está lista para producción: faltan el flujo completo de verificación documental y aprobación administrativa, autenticación y autorización multiempresa para proveedores, pedidos, asignación, tracking GPS, notificaciones y despliegue seguro.
