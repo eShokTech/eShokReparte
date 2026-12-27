@@ -91,13 +91,15 @@ class ReparteApi {
     );
   }
 
-  Future<List<Map<String, dynamic>>> availableDeliveries(String token) async {
-    final result = await _request('GET', '/couriers/me/deliveries/available', token: token);
-    return (result['items'] as List<dynamic>? ?? const [])
-        .cast<Map<String, dynamic>>();
+  Future<List<Map<String, dynamic>>> availableDeliveries(String token) {
+    return _requestList('/couriers/me/deliveries/available', token);
   }
 
-  Future<List<Map<String, dynamic>>> myDeliveries(String token) async {
+  Future<List<Map<String, dynamic>>> myDeliveries(String token) {
+    return _requestList('/couriers/me/deliveries', token);
+  }
+
+  Future<List<Map<String, dynamic>>> _requestList(String path, String token) async {
     final uri = Uri.parse('${baseUrl.replaceFirst(RegExp(r'/+
 }
 ), '')}/couriers/me/deliveries');
