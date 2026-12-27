@@ -33,6 +33,11 @@ class CourierDeliveryResponse(BaseModel):
     assignment_status: str | None = None
 
 
+class DeliveryIncidentRequest(BaseModel):
+    reason: str = Field(pattern="^(recipient_unavailable|wrong_address|damaged_package|safety_concern|other)$")
+    note: str | None = Field(default=None, max_length=1000)
+
+
 class DeliveryStatusRequest(BaseModel):
     status: str = Field(pattern="^(picked_up|in_transit|delivered)$")
     note: str | None = Field(default=None, max_length=1000)
