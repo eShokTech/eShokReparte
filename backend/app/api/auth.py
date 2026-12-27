@@ -34,11 +34,17 @@ async def current_user(
     session: SessionDep,
 ) -> User:
     if credentials is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+        )
     try:
         user_id = decode_access_token(credentials.credentials)
     except (jwt.InvalidTokenError, ValueError):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token") from None
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+        ) from None
 
     user = await session.get(User, user_id)
     if user is None or not user.is_active:
@@ -84,15 +90,25 @@ async def register(payload: RegisterRequest, session: SessionDep) -> TokenRespon
         await session.refresh(user)
     except IntegrityError:
         await session.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Phone already registered") from None
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Phone already registered",
+        ) from None
     return token_response(user)
 
 
 @router.post("/login", response_model=TokenResponse)
 async def login(payload: LoginRequest, session: SessionDep) -> TokenResponse:
     user = await session.scalar(select(User).where(User.phone_e164 == payload.phone_e164))
-    if user is None or not user.is_active or not verify_password(payload.password, user.password_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid phone or password")
+    if (
+        user is None
+        or not user.is_active
+        or not verify_password(payload.password, user.password_hash)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid phone or password",
+        )
     return token_response(user)
 
 
