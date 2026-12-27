@@ -1,0 +1,48 @@
+name: eShokReparte quality gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: Install project and test tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+          pip install pytest httpx ruff
+      - name: Lint
+        run: ruff check backend tests migrations
+      - name: Test
+        run: pytest
+
+  courier-app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.4"
+          channel: stable
+          cache: true
+      - name: Dependencies
+        working-directory: apps/courier_mobile
+        run: flutter pub get
+      - name: Analyze
+        working-directory: apps/courier_mobile
+        run: flutter analyze --fatal-infos
+      - name: Test
+        working-directory: apps/courier_mobile
+        run: flutter test
