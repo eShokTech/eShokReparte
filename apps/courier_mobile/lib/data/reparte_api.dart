@@ -31,8 +31,8 @@ class ReparteApi {
     if (token != null) {
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
     }
-    if (body != null) {
-      request.write(jsonEncode(body));
+    if (body case final requestBody?) {
+      request.write(jsonEncode(requestBody));
     }
     final response = await request.close();
     final responseBody = await utf8.decoder.bind(response).join();
@@ -77,6 +77,10 @@ class ReparteApi {
 
   Future<Map<String, dynamic>> courierProfile(String token) {
     return _request('GET', '/couriers/me', token: token);
+  }
+
+  Future<Map<String, dynamic>> submitProfile(String token) {
+    return _request('POST', '/couriers/me/submit', token: token);
   }
 
   Future<Map<String, dynamic>> updateAvailability(String token, bool available) {
