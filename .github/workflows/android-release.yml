@@ -52,55 +52,26 @@ jobs:
         working-directory: apps/courier_mobile
         run: flutter pub get
 
-      - name: Configure Android signing
+      - name: Restore provisional keystore from encrypted Actions artifact
         working-directory: apps/courier_mobile
         env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPORT_PASSWORD: ${{ secrets.KEYSTORE_EXPORT_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          test -n "$KEYSTORE_B64" || { echo "::error::Falta ANDROID_KEYSTORE_BASE64"; exit 1; }
-          test -n "$STORE_PASSWORD" || { echo "::error::Falta ANDROID_KEYSTORE_PASSWORD"; exit 1; }
-          test -n "$KEY_ALIAS" || { echo "::error::Falta ANDROID_KEY_ALIAS"; exit 1; }
-          test -n "$KEY_PASSWORD" || { echo "::error::Falta ANDROID_KEY_PASSWORD"; exit 1; }
-          echo "$KEYSTORE_B64" | base64 --decode > android/upload-keystore.jks
+          test -n "$EXPORT_PASSWORD" || { echo "::error::Falta KEYSTORE_EXPORT_PASSWORD"; exit 1; }
+          ARTIFACT_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=eshokreparte-provisional-keystore-encrypted&per_page=100" --jq '.artifacts | map(select(.expired == false)) | sort_by(.created_at) | last | .id')
+          test -n "$ARTIFACT_ID" || { echo "::error::No se encontró el artefacto cifrado. Ejecuta primero Create provisional Android signing key."; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > /tmp/eshok-keystore-artifact.zip
+          unzip -o /tmp/eshok-keystore-artifact.zip -d /tmp/eshok-keystore
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$EXPORT_PASSWORD" \
+            --output android/upload-keystore.jks --decrypt /tmp/eshok-keystore/eshokreparte-provisional-keystore.jks.gpg
           cat > android/key.properties <<EOF
-          storePassword=$STORE_PASSWORD
-          keyPassword=$KEY_PASSWORD
-          keyAlias=$KEY_ALIAS
+          storePassword=$EXPORT_PASSWORD
+          keyPassword=$EXPORT_PASSWORD
+          keyAlias=eshokreparte-upload
           storeFile=upload-keystore.jks
           EOF
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("android/app/build.gradle.kts")
-          s = p.read_text()
-          if "signingConfigs" in s:
-              raise SystemExit("El archivo ya contiene signingConfigs; revisar manualmente.")
-          marker = "    buildTypes {"
-          if marker not in s:
-              raise SystemExit("No se encontró buildTypes en build.gradle.kts")
-          block = """    val keystoreProperties = java.util.Properties()
-              val keystorePropertiesFile = rootProject.file("key.properties")
-              if (keystorePropertiesFile.exists()) {
-                  keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
-              }
-
-              signingConfigs {
-                  create("release") {
-                      keyAlias = keystoreProperties["keyAlias"] as String
-                      keyPassword = keystoreProperties["keyPassword"] as String
-                      storeFile = file(keystoreProperties["storeFile"] as String)
-                      storePassword = keystoreProperties["storePassword"] as String
-                  }
-              }
-
-          """
-          s = s.replace(marker, block + marker, 1)
-          s = s.replace('getByName("release") {', 'getByName("release") {\n            signingConfig = signingConfigs.getByName("release")', 1)
-          p.write_text(s)
-          PY
 
       - name: Build release APK
         working-directory: apps/courier_mobile
