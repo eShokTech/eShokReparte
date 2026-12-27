@@ -32,3 +32,45 @@ Empleado o colaborador de un establecimiento. El proveedor lo registra, administ
 ## Estado inicial
 
 Repositorio recién creado. La selección de frameworks, proveedor de mapas, servicios de notificaciones, pagos y despliegue debe documentarse antes de comprometer integraciones irreversibles.
+
+
+## Estado del desarrollo
+
+- API FastAPI inicial en `backend/app`.
+- PostgreSQL 19 como persistencia principal.
+- Modelos iniciales multiempresa, perfiles de repartidor, verificaciones, pedidos, asignaciones, eventos, ubicación y auditoría.
+- Migración inicial Alembic en `migrations/versions/0001_initial.py`.
+- Aplicación Android Flutter en `apps/courier_mobile`.
+- Quality gates de GitHub Actions para API y app Android.
+
+## Stack y versiones
+
+Consulta [Decisiones tecnológicas](docs/DECISIONES-TECNOLOGICAS.md). Base de referencia: Flutter 3.50.4 / Dart 3.14.4, Python 3.14.2, FastAPI 0.168.5 y PostgreSQL 19.
+
+## Desarrollo local
+
+1. Copia `.env.example` a `.env` y cambia todos los secretos.
+2. Inicia los servicios: `docker compose up --build`.
+3. La API queda disponible en `http://localhost:8000`.
+4. Documentación OpenAPI: `http://localhost:8000/docs`.
+5. Health check: `http://localhost:8000/api/v1/health/live`.
+
+Para ejecutar las pruebas del backend:
+
+```bash
+python -m pip install .
+python -m pip install pytest httpx ruff
+ruff check backend tests migrations
+pytest
+```
+
+Para la app Android:
+
+```bash
+cd apps/courier_mobile
+flutter pub get
+flutter analyze --fatal-infos
+flutter test
+```
+
+La primera migración de base de datos debe aplicarse con `alembic upgrade head` antes de habilitar endpoints que consulten las tablas. La aplicación todavía no está lista para producción: faltan autenticación, autorización multiempresa, flujos de verificación, pedidos, tracking, notificaciones y despliegue seguro.
