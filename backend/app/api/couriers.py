@@ -51,7 +51,15 @@ async def update_my_profile(payload: CourierProfileUpdate, user: CurrentUser, se
         raise HTTPException(status_code=409, detail='Profile is locked')
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(profile, key, value)
-    session.add(AuditLog(actor_user_id=user.id, action='courier.profile_updated', entity_type='courier_profile', entity_id=str(profile.id), details={'fields': sorted(payload.model_dump(exclude_unset=True).keys())}))
+    session.add(
+        AuditLog(
+            actor_user_id=user.id,
+            action='courier.profile_updated',
+            entity_type='courier_profile',
+            entity_id=str(profile.id),
+            details={'fields': sorted(payload.model_dump(exclude_unset=True).keys())},
+        )
+    )
     await session.commit()
     await session.refresh(profile)
     return CourierProfileResponse.model_validate(profile)

@@ -1,6 +1,6 @@
 """Add courier profile details and document metadata."""
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0002_courier_profile_docs"
 down_revision = "0001_initial"
@@ -18,12 +18,12 @@ def upgrade():
     ]
     for name, column_type in columns:
         op.add_column("courier_profiles", sa.Column(name, column_type, nullable=True))
-    for name, column_type in [("original_filename", sa.String(180)), ("content_type", sa.String(100)), ("file_size", sa.Integer())]:
+    document_columns = [\n        ("original_filename", sa.String(180)),\n        ("content_type", sa.String(100)),\n        ("file_size", sa.Integer()),\n    ]\n    for name, column_type in document_columns:
         op.add_column("courier_verifications", sa.Column(name, column_type, nullable=True))
 
 
 def downgrade():
     for name in ["original_filename", "content_type", "file_size"]:
         op.drop_column("courier_verifications", name)
-    for name in ["address", "city", "state", "postal_code", "emergency_contact_name", "emergency_contact_phone", "vehicle_make", "vehicle_model", "vehicle_year", "vehicle_color", "vehicle_plate"]:
+    profile_columns = [\n        "address", "city", "state", "postal_code", "emergency_contact_name",\n        "emergency_contact_phone", "vehicle_make", "vehicle_model", "vehicle_year",\n        "vehicle_color", "vehicle_plate",\n    ]\n    for name in profile_columns:
         op.drop_column("courier_profiles", name)
