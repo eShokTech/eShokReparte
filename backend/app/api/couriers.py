@@ -18,6 +18,7 @@ from backend.app.models.entities import (
 from backend.app.schemas.courier import (
     CourierDeliveryResponse,
     CourierProfileResponse,
+    CourierProfileUpdate,
     DeliveryIncidentRequest,
     DeliveryStatusRequest,
 )
@@ -40,6 +41,20 @@ async def my_courier_profile(user: CurrentUser, session: SessionDep) -> CourierP
     profile = await _courier_profile(user, session)
     return CourierProfileResponse.model_validate(profile)
 
+
+
+
+@router.patch('/me', response_model=CourierProfileResponse)
+async def update_my_profile(payload: CourierProfileUpdate, user: CurrentUser, session: SessionDep):
+    profile = await _courier_profile(user, session)
+    if profile.verification_status in {'submitted', 'under_review', 'approved'}:
+        raise HTTPException(status_code=409, detail='Profile is locked')
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(profile, key, value)
+    session.add(AuditLog(actor_user_id=user.id, action='courier.profile_updated', entity_type='courier_profile', entity_id=str(profile.id), details={'fields': sorted(payload.model_dump(exclude_unset=True).keys())}))
+    await session.commit()
+    await session.refresh(profile)
+    return CourierProfileResponse.model_validate(profile)
 
 @router.post("/me/submit", response_model=CourierProfileResponse)
 async def submit_profile(user: CurrentUser, session: SessionDep) -> CourierProfileResponse:
