@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     refresh_token_days: int = 30
     cors_origins: list[str] = Field(default_factory=list)
     platform_admin_user_ids: list[str] = Field(default_factory=list)
+    courier_document_storage_path: str = './private/courier-documents'
+    courier_document_max_bytes: int = 8388608
 
     @model_validator(mode="after")
     def validate_production_secrets(self) -> Settings:

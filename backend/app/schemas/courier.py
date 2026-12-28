@@ -12,6 +12,32 @@ class CourierProfileResponse(BaseModel):
     verification_status: str
     availability: str
     vehicle_type: str | None
+    address: str | None = None
+    city: str | None = None
+    state: str | None = None
+    postal_code: str | None = None
+    emergency_contact_name: str | None = None
+    emergency_contact_phone: str | None = None
+    vehicle_make: str | None = None
+    vehicle_model: str | None = None
+    vehicle_year: int | None = None
+    vehicle_color: str | None = None
+    vehicle_plate: str | None = None
+
+
+class CourierProfileUpdate(BaseModel):
+    address: str | None = Field(default=None, max_length=240)
+    city: str | None = Field(default=None, max_length=100)
+    state: str | None = Field(default=None, max_length=100)
+    postal_code: str | None = Field(default=None, max_length=12)
+    emergency_contact_name: str | None = Field(default=None, max_length=160)
+    emergency_contact_phone: str | None = Field(default=None, max_length=20)
+    vehicle_type: str | None = Field(default=None, pattern="^(motorcycle|bicycle|car|van|walking)$")
+    vehicle_make: str | None = Field(default=None, max_length=80)
+    vehicle_model: str | None = Field(default=None, max_length=80)
+    vehicle_year: int | None = Field(default=None, ge=1980, le=2100)
+    vehicle_color: str | None = Field(default=None, max_length=40)
+    vehicle_plate: str | None = Field(default=None, max_length=20)
 
 
 class CourierReviewRequest(BaseModel):
