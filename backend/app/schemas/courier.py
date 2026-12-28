@@ -69,3 +69,21 @@ class DeliveryIncidentRequest(BaseModel):
 class DeliveryStatusRequest(BaseModel):
     status: str = Field(pattern="^(picked_up|in_transit|delivered)$")
     note: str | None = Field(default=None, max_length=1000)
+
+
+class CourierDocumentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    verification_type: str
+    status: str
+    original_filename: str | None = None
+    content_type: str | None = None
+    file_size: int | None = None
+    reviewer_note: str | None = None
+    reviewed_at: object | None = None
+
+
+class CourierDocumentReviewRequest(BaseModel):
+    status: str = Field(pattern="^(approved|rejected|needs_information)$")
+    reviewer_note: str | None = Field(default=None, max_length=1000)
