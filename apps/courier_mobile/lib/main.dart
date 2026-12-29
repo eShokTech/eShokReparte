@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'data/reparte_api.dart';
 import 'courier_profile_panel.dart';
 import 'courier_admin_panel.dart';
+import 'demo_mode_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,7 +41,14 @@ class _EShokReparteAppState extends State<EShokReparteApp> {
   Future<void> _restoreSession() async {
     try {
       final token = await _storage.read(key: _tokenKey);
-      if (token != null && token.isNotEmpty) {
+      if (token != null && token.startsWith('demo-')) {
+        if (!mounted) return;
+        setState(() {
+          _token = token;
+          _displayName = token == 'demo-admin' ? 'Administrador demo' : 'Repartidor demo';
+          _adminAccess = Future.value(token == 'demo-admin');
+        });
+      } else if (token != null && token.isNotEmpty) {
         try {
           final user = await _api.currentUser(token);
           if (!mounted) return;
@@ -98,7 +106,9 @@ class _EShokReparteAppState extends State<EShokReparteApp> {
     setState(() {
       _token = token;
       _displayName = displayName;
-      _adminAccess = _checkAdmin(token);
+      _adminAccess = token.startsWith('demo-')
+          ? Future.value(token == 'demo-admin')
+          : _checkAdmin(token);
     });
   }
 
@@ -144,7 +154,12 @@ class _EShokReparteAppState extends State<EShokReparteApp> {
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : _token == null
               ? AuthPage(api: _api, onAuthenticated: _authenticated)
-              : FutureBuilder<bool>(
+              : _token!.startsWith('demo-')
+                  ? DemoModePage(
+                      isAdmin: _token == 'demo-admin',
+                      onLogout: _logout,
+                    )
+                  : FutureBuilder<bool>(
                   future: _adminAccess ??= _checkAdmin(_token!),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
@@ -201,21 +216,12 @@ class _AuthPageState extends State<AuthPage> {
   Future<void> _demoLogin({required bool admin}) async {
     setState(() { _busy = true; _error = null; });
     try {
-      final result = await widget.api.login(
-        phone: admin ? '+528990000001' : '+528990000002',
-        password: admin ? 'DemoAdmin!2027' : 'DemoCourier!2027',
-      );
-      final user = result['user'] as Map<String, dynamic>;
       await widget.onAuthenticated(
-        result['access_token'] as String,
-        user['display_name'] as String,
+        admin ? 'demo-admin' : 'demo-courier',
+        admin ? 'Administrador demo' : 'Repartidor demo',
       );
-    } on ApiException catch (error) {
-      setState(() => _error = error.message);
-    } on SocketException {
-      setState(() => _error = 'No se pudo conectar con el servidor demo.');
     } catch (_) {
-      setState(() => _error = 'No se pudo iniciar la sesión de demostración.');
+      if (mounted) setState(() => _error = 'No se pudo abrir la demostración local.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
