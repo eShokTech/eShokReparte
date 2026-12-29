@@ -599,7 +599,18 @@ class _CourierDashboardState extends State<CourierDashboard> {
               },
             ),
             const SizedBox(height: 18),
-            CourierProfilePanel(api: widget.api, token: widget.token, profile: snapshot.data!, onSaved: _refresh),
+            FutureBuilder<Map<String, dynamic>>(
+              future: _profile,
+              builder: (context, profileSnapshot) {
+                if (!profileSnapshot.hasData) return const SizedBox.shrink();
+                return CourierProfilePanel(
+                  api: widget.api,
+                  token: widget.token,
+                  profile: profileSnapshot.data!,
+                  onSaved: _refresh,
+                );
+              },
+            ),
             const SizedBox(height: 18),
             CourierDeliveriesPanel(
               key: ValueKey(_deliveryPanelVersion),
