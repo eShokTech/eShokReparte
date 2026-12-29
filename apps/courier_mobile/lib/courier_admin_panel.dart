@@ -130,7 +130,7 @@ class _CourierAdminPanelState extends State<CourierAdminPanel> {
                     Expanded(
                       child: ListView.separated(
                         itemCount: docs.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        separatorBuilder: (context, index) => const Divider(height: 1),
                         itemBuilder: (context, index) {
                           final doc = docs[index];
                           final id = doc['id'] as String;
@@ -155,11 +155,12 @@ class _CourierAdminPanelState extends State<CourierAdminPanel> {
                                           status: value,
                                           note: note,
                                         );
-                                        if (mounted) {
-                                          ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(content: Text('Documento actualizado.')));
-                                          Navigator.pop(sheetContext);
-                                          await _openDocuments(profile);
-                                        }
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Documento actualizado.')),
+                                        );
+                                        Navigator.pop(sheetContext);
+                                        await _openDocuments(profile);
                                       } on ApiException catch (error) {
                                         if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text(error.message)));
                                       }
