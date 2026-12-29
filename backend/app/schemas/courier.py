@@ -1,4 +1,3 @@
-from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -82,7 +81,7 @@ class CourierDocumentResponse(BaseModel):
     content_type: str | None = None
     file_size: int | None = None
     reviewer_note: str | None = None
-    reviewed_at: datetime | None = None
+    reviewed_at: object | None = None
 
 
 class CourierDocumentReviewRequest(BaseModel):

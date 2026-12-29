@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,7 +13,7 @@ from backend.app.api.auth import CurrentUser, PlatformAdmin
 from backend.app.core.config import settings
 from backend.app.db import get_session
 from backend.app.models.entities import AuditLog, CourierProfile, CourierVerification
-from backend.app.schemas.courier import CourierDocumentReviewRequest, CourierDocumentResponse
+from backend.app.schemas.courier import CourierDocumentResponse, CourierDocumentReviewRequest
 
 router = APIRouter(tags=["courier documents"])
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -70,7 +70,10 @@ async def upload_my_document(
     content_type = (file.content_type or "").lower()
     suffix = ALLOWED_TYPES.get(content_type)
     if suffix is None:
-        raise HTTPException(status_code=415, detail="Only PDF, JPEG, PNG and WEBP files are accepted")
+        raise HTTPException(
+            status_code=415,
+            detail="Only PDF, JPEG, PNG and WEBP files are accepted",
+        )
     content = await file.read(settings.courier_document_max_bytes + 1)
     if not content or len(content) > settings.courier_document_max_bytes:
         raise HTTPException(status_code=413, detail="Document is empty or exceeds the size limit")
@@ -148,7 +151,10 @@ async def download_courier_document(document_id: UUID, _: PlatformAdmin, session
                         filename=record.original_filename or "document")
 
 
-@router.patch("/admin/courier-documents/{document_id}/review", response_model=CourierDocumentResponse)
+@router.patch(
+    "/admin/courier-documents/{document_id}/review",
+    response_model=CourierDocumentResponse,
+)
 async def review_courier_document(
     document_id: UUID,
     payload: CourierDocumentReviewRequest,
