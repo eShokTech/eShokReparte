@@ -213,7 +213,7 @@ class ReparteApi {
     request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
     final response = await request.close();
     final bytes = await response.fold<BytesBuilder>(
-      BytesBuilder.new,
+      () => BytesBuilder(),
       (builder, chunk) => builder..add(chunk),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
