@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.api.auth import PlatformAdmin
 from backend.app.db import get_session
-from backend.app.models.entities import AuditLog, CourierProfile
+from backend.app.models.entities import AuditLog, CourierProfile, CourierVerification
 from backend.app.schemas.courier import (
     CourierProfileResponse,
     CourierReviewRequest,
@@ -48,6 +48,32 @@ async def review_courier(
         raise HTTPException(status_code=404, detail="Courier profile not found")
     if profile.verification_status not in {"submitted", "under_review", "needs_information"}:
         raise HTTPException(status_code=409, detail="Courier profile is not awaiting review")
+
+    if payload.status == "approved":
+        required_documents = {"identity_front", "identity_back", "proof_of_address"}
+        if profile.vehicle_type in {"motorcycle", "car", "van"}:
+            required_documents.update({"driving_license", "vehicle_registration", "vehicle_insurance"})
+        rows = await session.scalars(
+            select(CourierVerification)
+            .where(CourierVerification.courier_profile_id == profile.id)
+            .order_by(CourierVerification.created_at.desc())
+        )
+        latest_by_type = {}
+        for document in rows.all():
+            latest_by_type.setdefault(document.verification_type, document)
+        unapproved = sorted(
+            document_type for document_type in required_documents
+            if document_type not in latest_by_type
+            or latest_by_type[document_type].status != "approved"
+        )
+        if unapproved:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": "All required documents must be approved before approving the courier",
+                    "unapproved_documents": unapproved,
+                },
+            )
 
     previous_status = profile.verification_status
     profile.verification_status = payload.status
