@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'data/reparte_api.dart';
 import 'courier_profile_panel.dart';
+import 'courier_admin_panel.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +28,7 @@ class _EShokReparteAppState extends State<EShokReparteApp> {
   String? _token;
   String _displayName = '';
   bool _restoringSession = true;
+  Future<bool>? _adminAccess;
 
   @override
   void initState() {
@@ -44,6 +46,7 @@ class _EShokReparteAppState extends State<EShokReparteApp> {
           setState(() {
             _token = token;
             _displayName = user['display_name'] as String? ?? 'Repartidor';
+            _adminAccess = _checkAdmin(token);
           });
         } on ApiException catch (error) {
           if (error.statusCode == 401) {
@@ -70,6 +73,18 @@ class _EShokReparteAppState extends State<EShokReparteApp> {
     }
   }
 
+  Future<bool> _checkAdmin(String token) async {
+    try {
+      await _api.adminCouriers(token);
+      return true;
+    } on ApiException catch (error) {
+      if (error.statusCode == 403) return false;
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   void dispose() {
     _api.close();
@@ -82,6 +97,7 @@ class _EShokReparteAppState extends State<EShokReparteApp> {
     setState(() {
       _token = token;
       _displayName = displayName;
+      _adminAccess = _checkAdmin(token);
     });
   }
 
@@ -91,6 +107,7 @@ class _EShokReparteAppState extends State<EShokReparteApp> {
     setState(() {
       _token = null;
       _displayName = '';
+      _adminAccess = null;
     });
   }
 
@@ -126,12 +143,23 @@ class _EShokReparteAppState extends State<EShokReparteApp> {
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : _token == null
               ? AuthPage(api: _api, onAuthenticated: _authenticated)
-              : CourierDashboard(
-              api: _api,
-              token: _token!,
-              displayName: _displayName,
-              onLogout: _logout,
-            ),
+              : FutureBuilder<bool>(
+                  future: _adminAccess ??= _checkAdmin(_token!),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+                    }
+                    if (snapshot.data == true) {
+                      return CourierAdminPanel(api: _api, token: _token!, onLogout: _logout);
+                    }
+                    return CourierDashboard(
+                      api: _api,
+                      token: _token!,
+                      displayName: _displayName,
+                      onLogout: _logout,
+                    );
+                  },
+                ),
     );
   }
 }

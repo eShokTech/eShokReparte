@@ -199,5 +199,38 @@ class ReparteApi {
     );
   }
 
+
+  Future<List<Map<String, dynamic>>> adminCouriers(String token, {String status = 'submitted'}) =>
+      _requestList('/admin/couriers?status=$status', token);
+
+  Future<List<Map<String, dynamic>>> adminCourierDocuments(String token, String profileId) =>
+      _requestList('/admin/couriers/$profileId/documents', token);
+
+  Future<Map<String, dynamic>> reviewCourierDocument({
+    required String token,
+    required String documentId,
+    required String status,
+    String? note,
+  }) =>
+      _request(
+        'PATCH',
+        '/admin/courier-documents/$documentId/review',
+        token: token,
+        body: {'status': status, 'reviewer_note': note},
+      );
+
+  Future<Map<String, dynamic>> reviewCourier({
+    required String token,
+    required String profileId,
+    required String status,
+    String? note,
+  }) =>
+      _request(
+        'PATCH',
+        '/admin/couriers/$profileId/review',
+        token: token,
+        body: {'status': status, 'reviewer_note': note},
+      );
+
   void close() => _client.close(force: true);
 }
