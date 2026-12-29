@@ -161,7 +161,7 @@ class _CourierAdminPanelState extends State<CourierAdminPanel> {
       await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (context) => Scaffold(
           appBar: AppBar(title: Text(doc['original_filename'] as String? ?? 'Documento PDF')),
-          body: PdfViewer.data(bytes),
+          body: PdfViewer.data(bytes, sourceName: doc['original_filename'] as String? ?? 'document.pdf'),
         ),
       ));
     }

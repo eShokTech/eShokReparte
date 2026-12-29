@@ -939,7 +939,7 @@ class _CourierDeliveriesPanelState extends State<CourierDeliveriesPanel> {
                                   IconButton(
                                     tooltip: delivery['proof_filename'] == null ? 'Subir evidencia fotográfica' : 'Reemplazar evidencia',
                                     onPressed: () => _uploadProof(assignmentId),
-                                    icon: Icon(delivery['proof_filename'] == null ? Icons.add_a_photo_outlined : Icons.verified_photo_outlined),
+                                    icon: Icon(delivery['proof_filename'] == null ? Icons.add_a_photo_outlined : Icons.photo_camera_back_outlined),
                                   ),
                                   IconButton(
                                     tooltip: _nextLabel(status),
