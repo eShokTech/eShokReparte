@@ -11,9 +11,9 @@ from backend.app.db import get_session
 from backend.app.models.entities import (
     AuditLog,
     CourierProfile,
+    CourierVerification,
     DeliveryAssignment,
     DeliveryEvent,
-    CourierVerification,
     DeliveryOrder,
 )
 from backend.app.schemas.courier import (
