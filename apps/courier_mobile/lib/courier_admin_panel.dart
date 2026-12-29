@@ -243,10 +243,11 @@ class _CourierAdminPanelState extends State<CourierAdminPanel> {
                             Row(children: [
                               const CircleAvatar(child: Icon(Icons.delivery_dining_rounded)),
                               const SizedBox(width: 12),
-                              Expanded(child: Text('Solicitud ${id.substring(0, 8)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(profile['display_name'] as String? ?? 'Repartidor', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)), Text('Solicitud ${id.substring(0, 8)}', style: const TextStyle(fontSize: 11, color: Color(0xFF716B7A)))])),
                               Text(_vehicleLabel(profile['vehicle_type'] as String?)),
                             ]),
                             const SizedBox(height: 12),
+                            Text('Teléfono: ${profile['phone_e164'] ?? 'No disponible'}'),
                             Text('${profile['address'] ?? 'Domicilio pendiente'}, ${profile['city'] ?? ''}, ${profile['state'] ?? ''}'),
                             Text('Contacto de emergencia: ${profile['emergency_contact_name'] ?? 'No indicado'} • ${profile['emergency_contact_phone'] ?? 'Sin teléfono'}'),
                             const SizedBox(height: 12),

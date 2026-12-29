@@ -206,6 +206,25 @@ class ReparteApi {
   Future<List<Map<String, dynamic>>> adminCourierDocuments(String token, String profileId) =>
       _requestList('/admin/couriers/$profileId/documents', token);
 
+  Future<Uint8List> adminCourierDocumentFile(String token, String documentId) async {
+    final request = await _client.getUrl(
+      _uri('/admin/courier-documents/$documentId/file'),
+    );
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    final response = await request.close();
+    final bytes = await response.fold<BytesBuilder>(
+      BytesBuilder.new,
+      (builder, chunk) => builder..add(chunk),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        'No se pudo abrir el documento.',
+        statusCode: response.statusCode,
+      );
+    }
+    return bytes.takeBytes();
+  }
+
   Future<Map<String, dynamic>> reviewCourierDocument({
     required String token,
     required String documentId,

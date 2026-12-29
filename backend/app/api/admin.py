@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.api.auth import PlatformAdmin
 from backend.app.db import get_session
-from backend.app.models.entities import AuditLog, CourierProfile, CourierVerification
+from backend.app.models.entities import AuditLog, CourierProfile, CourierVerification, User
 from backend.app.schemas.courier import (
     CourierProfileResponse,
     CourierReviewRequest,
@@ -27,13 +27,19 @@ async def list_couriers_for_review(
     allowed = {"submitted", "under_review", "needs_information", "approved", "rejected"}
     if review_status not in allowed:
         raise HTTPException(status_code=422, detail="Invalid review status")
-    profiles = await session.scalars(
-        select(CourierProfile)
+    rows = await session.execute(
+        select(CourierProfile, User)
+        .join(User, User.id == CourierProfile.user_id)
         .where(CourierProfile.courier_type == "external")
         .where(CourierProfile.verification_status == review_status)
         .order_by(CourierProfile.created_at.asc())
     )
-    return [CourierProfileResponse.model_validate(item) for item in profiles.all()]
+    return [
+        CourierProfileResponse.model_validate(profile).model_copy(
+            update={"display_name": user.display_name, "phone_e164": user.phone_e164}
+        )
+        for profile, user in rows.all()
+    ]
 
 
 @router.patch("/{profile_id}/review", response_model=CourierProfileResponse)
