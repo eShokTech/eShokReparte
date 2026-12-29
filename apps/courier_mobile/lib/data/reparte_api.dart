@@ -1,5 +1,8 @@
+// ignore_for_file: prefer_interpolation_to_compose_strings
+
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 class ApiException implements Exception {
   const ApiException(this.message, {this.statusCode});
