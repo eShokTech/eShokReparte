@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -755,6 +756,43 @@ class _CourierDeliveriesPanelState extends State<CourierDeliveriesPanel> {
     }
   }
 
+  Future<void> _uploadProof(String assignmentId) async {
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
+        withData: true,
+      );
+      if (picked == null || picked.files.isEmpty) return;
+      final file = picked.files.single;
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) throw const ApiException('No se pudo leer la fotografía.');
+      if (bytes.length > 8 * 1024 * 1024) throw const ApiException('La fotografía supera 8 MB.');
+      final ext = (file.extension ?? '').toLowerCase();
+      final mime = switch (ext) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => 'application/octet-stream',
+      };
+      await widget.api.uploadDeliveryProof(
+        token: widget.token,
+        assignmentId: assignmentId,
+        filename: file.name,
+        bytes: bytes,
+        mimeType: mime,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Evidencia fotográfica guardada.')));
+        await _refresh();
+      }
+    } on ApiException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo cargar la evidencia.')));
+    }
+  }
+
   Future<void> _advance(Map<String, dynamic> delivery) async {
     final assignmentId = delivery['assignment_id'] as String?;
     final current = delivery['assignment_status'] as String?;
@@ -886,7 +924,8 @@ class _CourierDeliveriesPanelState extends State<CourierDeliveriesPanel> {
                         contentPadding: EdgeInsets.zero,
                         leading: const CircleAvatar(child: Icon(Icons.local_shipping_outlined)),
                         title: Text('Entrega ${(delivery['external_reference'] as String?) ?? (delivery['id'] as String).substring(0, 8)}'),
-                        subtitle: Text('${_statusLabel(status)} • ${address['label'] ?? address['address'] ?? 'Destino por confirmar'}'),
+                        subtitle: Text('${_statusLabel(status)} • ${address['label'] ?? address['address'] ?? 'Destino por confirmar'}'
+                          '${delivery['proof_filename'] == null ? '' : '\\nEvidencia: ${delivery['proof_filename']}'}'),
                         trailing: _busy.contains(assignmentId)
                             ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                             : Row(
@@ -898,8 +937,15 @@ class _CourierDeliveriesPanelState extends State<CourierDeliveriesPanel> {
                                     icon: const Icon(Icons.report_problem_outlined),
                                   ),
                                   IconButton(
+                                    tooltip: delivery['proof_filename'] == null ? 'Subir evidencia fotográfica' : 'Reemplazar evidencia',
+                                    onPressed: () => _uploadProof(assignmentId),
+                                    icon: Icon(delivery['proof_filename'] == null ? Icons.add_a_photo_outlined : Icons.verified_photo_outlined),
+                                  ),
+                                  IconButton(
                                     tooltip: _nextLabel(status),
-                                    onPressed: () => _advance(delivery),
+                                    onPressed: status == 'in_transit' && delivery['proof_filename'] == null
+                                        ? null
+                                        : () => _advance(delivery),
                                     icon: const Icon(Icons.arrow_forward_rounded),
                                   ),
                                 ],

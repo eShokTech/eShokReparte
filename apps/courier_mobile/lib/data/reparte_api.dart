@@ -200,8 +200,39 @@ class ReparteApi {
   }
 
 
-  Future<List<Map<String, dynamic>>> adminCouriers(String token, {String status = 'submitted'}) =>
-      _requestList('/admin/couriers?status=$status', token);
+  Future<List<Map<String, dynamic>>> adminCouriers(String token, {String status = 'submitted', String? search}) {
+    final query = <String, String>{'status': status, if (search != null && search.trim().isNotEmpty) 'search': search.trim()};
+    return _requestList('/admin/couriers?'+Uri(queryParameters: query).query, token);
+  }
+
+  Future<List<Map<String, dynamic>>> adminCourierAudit(String token, String profileId) =>
+      _requestList('/admin/couriers/$profileId/audit', token);
+
+  Future<Map<String, dynamic>> uploadDeliveryProof({
+    required String token,
+    required String assignmentId,
+    required String filename,
+    required List<int> bytes,
+    required String mimeType,
+  }) async {
+    final boundary = 'eshok-proof-'+DateTime.now().microsecondsSinceEpoch.toString();
+    final request = await _client.postUrl(_uri('/couriers/me/deliveries/$assignmentId/proof'));
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    request.headers.contentType = ContentType('multipart','form-data',parameters:{'boundary':boundary});
+    final body = BytesBuilder();
+    body.add(utf8.encode('--$boundary\\r\\nContent-Disposition: form-data; name="file"; filename="$filename"\\r\\nContent-Type: $mimeType\\r\\n\\r\\n'));
+    body.add(bytes);
+    body.add(utf8.encode('\\r\\n--$boundary--\\r\\n'));
+    request.add(body.takeBytes());
+    final response = await request.close();
+    final raw = await utf8.decoder.bind(response).join();
+    final decoded = raw.isEmpty ? <String,dynamic>{} : jsonDecode(raw) as Map<String,dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = decoded['detail'];
+      throw ApiException(detail is String ? detail : 'No se pudo subir la evidencia.', statusCode: response.statusCode);
+    }
+    return decoded;
+  }
 
   Future<List<Map<String, dynamic>>> adminCourierDocuments(String token, String profileId) =>
       _requestList('/admin/couriers/$profileId/documents', token);

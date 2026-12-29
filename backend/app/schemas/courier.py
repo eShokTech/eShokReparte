@@ -43,7 +43,7 @@ class CourierProfileUpdate(BaseModel):
 
 
 class CourierReviewRequest(BaseModel):
-    status: str = Field(pattern="^(approved|rejected|needs_information)$")
+    status: str = Field(pattern="^(approved|rejected|needs_information|suspended|revoked)$")
     reviewer_note: str | None = Field(default=None, max_length=1000)
 
 
@@ -59,6 +59,13 @@ class CourierDeliveryResponse(BaseModel):
     declared_value: Decimal | None = None
     assignment_id: UUID | None = None
     assignment_status: str | None = None
+    recipient_name: str | None = None
+    accepted_at: object | None = None
+    picked_up_at: object | None = None
+    delivered_at: object | None = None
+    proof_filename: str | None = None
+    proof_content_type: str | None = None
+    proof_file_size: int | None = None
 
 
 class DeliveryIncidentRequest(BaseModel):

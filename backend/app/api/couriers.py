@@ -193,8 +193,12 @@ async def my_deliveries(
     result = []
     for assignment, order in rows.all():
         item = CourierDeliveryResponse.model_validate(order)
-        result.append(item.model_copy(update={"assignment_id": assignment.id,
-                                               "assignment_status": assignment.status}))
+        result.append(item.model_copy(update={
+            "assignment_id": assignment.id, "assignment_status": assignment.status,
+            "accepted_at": assignment.accepted_at, "picked_up_at": assignment.picked_up_at,
+            "delivered_at": assignment.delivered_at, "proof_filename": assignment.proof_filename,
+            "proof_content_type": assignment.proof_content_type, "proof_file_size": assignment.proof_file_size,
+        }))
     return result
 
 
@@ -242,8 +246,12 @@ async def accept_delivery(
     await session.commit()
     await session.refresh(order)
     result = CourierDeliveryResponse.model_validate(order)
-    return result.model_copy(update={"assignment_id": assignment.id,
-                                     "assignment_status": assignment.status})
+    return result.model_copy(update={
+        "assignment_id": assignment.id, "assignment_status": assignment.status,
+        "accepted_at": assignment.accepted_at, "picked_up_at": assignment.picked_up_at,
+        "delivered_at": assignment.delivered_at, "proof_filename": assignment.proof_filename,
+        "proof_content_type": assignment.proof_content_type, "proof_file_size": assignment.proof_file_size,
+    })
 
 
 @router.patch("/me/deliveries/{assignment_id}/status", response_model=CourierDeliveryResponse)

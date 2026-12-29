@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 import 'data/reparte_api.dart';
 
@@ -25,9 +26,12 @@ class _CourierAdminPanelState extends State<CourierAdminPanel> {
     'needs_information': 'Falta información',
     'approved': 'Aprobados',
     'rejected': 'Rechazados',
+    'suspended': 'Suspendidos',
+    'revoked': 'Revocados',
   };
 
   String _status = 'submitted';
+  String _search = '';
   late Future<List<Map<String, dynamic>>> _couriers;
   final Set<String> _busy = {};
 
@@ -38,7 +42,7 @@ class _CourierAdminPanelState extends State<CourierAdminPanel> {
   }
 
   void _load() {
-    _couriers = widget.api.adminCouriers(widget.token, status: _status);
+    _couriers = widget.api.adminCouriers(widget.token, status: _status, search: _search);
   }
 
   Future<void> _refresh() async {
@@ -73,9 +77,12 @@ class _CourierAdminPanelState extends State<CourierAdminPanel> {
 
   Future<void> _reviewProfile(Map<String, dynamic> profile, String status) async {
     final id = profile['id'] as String;
-    final note = status == 'approved' ? null : await _askNote(
-      status == 'rejected' ? 'Rechazar solicitud' : 'Solicitar información',
-    );
+    final note = status == 'approved' ? null : await _askNote(switch (status) {
+      'rejected' => 'Rechazar solicitud',
+      'suspended' => 'Suspender repartidor',
+      'revoked' => 'Revocar acceso',
+      _ => 'Solicitar información',
+    });
     if (status != 'approved' && note == null) return;
     setState(() => _busy.add(id));
     try {
@@ -89,13 +96,74 @@ class _CourierAdminPanelState extends State<CourierAdminPanel> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(status == 'approved'
             ? 'Repartidor aprobado.'
-            : status == 'rejected' ? 'Solicitud rechazada.' : 'Se solicitó información adicional.')),
+            : status == 'rejected' ? 'Solicitud rechazada.'
+            : status == 'suspended' ? 'Repartidor suspendido.'
+            : status == 'revoked' ? 'Acceso revocado.'
+            : 'Se solicitó información adicional.')),
       );
       await _refresh();
     } on ApiException catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
     } finally {
       if (mounted) setState(() => _busy.remove(id));
+    }
+  }
+
+  Future<void> _openAudit(Map<String, dynamic> profile) async {
+    try {
+      final events = await widget.api.adminCourierAudit(widget.token, profile['id'] as String);
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(context).size.height * .72,
+            child: Column(children: [
+              const Padding(padding: EdgeInsets.all(16), child: Text('Historial de auditoría', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+              Expanded(child: events.isEmpty
+                ? const Center(child: Text('No hay eventos registrados.'))
+                : ListView.builder(
+                    itemCount: events.length,
+                    itemBuilder: (context, index) {
+                      final event = events[index];
+                      final details = event['details'] as Map<String, dynamic>? ?? {};
+                      return ListTile(
+                        leading: const Icon(Icons.history_rounded),
+                        title: Text((event['action'] as String? ?? 'Evento').replaceAll('.', ' · ')),
+                        subtitle: Text('${event['created_at'] ?? ''}\\n${details.entries.map((entry) => '${entry.key}: ${entry.value}').join(' • ')}'),
+                        isThreeLine: true,
+                      );
+                    },
+                  )),
+            ]),
+          ),
+        ),
+      );
+    } on ApiException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  Future<void> _openDocumentFile(Map<String, dynamic> doc) async {
+    final bytes = await widget.api.adminCourierDocumentFile(widget.token, doc['id'] as String);
+    if (!mounted) return;
+    final mime = doc['content_type'] as String? ?? '';
+    if (mime.startsWith('image/')) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => Dialog(
+          child: InteractiveViewer(child: Image.memory(bytes, fit: BoxFit.contain)),
+        ),
+      );
+    } else if (mime == 'application/pdf') {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: Text(doc['original_filename'] as String? ?? 'Documento PDF')),
+          body: PdfViewer.data(bytes),
+        ),
+      ));
     }
   }
 
@@ -138,9 +206,16 @@ class _CourierAdminPanelState extends State<CourierAdminPanel> {
                           final status = doc['status'] as String? ?? 'pending';
                           return ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.description_outlined),
+                            leading: Icon((doc['content_type'] as String? ?? '').startsWith('image/') ? Icons.image_outlined : Icons.picture_as_pdf_outlined),
                             title: Text(type, style: const TextStyle(fontWeight: FontWeight.w700)),
                             subtitle: Text('${doc['original_filename'] ?? 'Archivo'} • ${status == 'approved' ? 'Aprobado' : status == 'rejected' ? 'Rechazado' : status == 'needs_information' ? 'Requiere información' : 'Pendiente'}'),
+                            onTap: () async {
+                              try {
+                                await _openDocumentFile(doc);
+                              } on ApiException catch (error) {
+                                if (mounted) ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text(error.message)));
+                              }
+                            },
                             trailing: status == 'approved'
                                 ? const Icon(Icons.verified_rounded, color: Colors.green)
                                 : PopupMenuButton<String>(
@@ -213,6 +288,15 @@ class _CourierAdminPanelState extends State<CourierAdminPanel> {
             const SizedBox(height: 6),
             const Text('Revisa el expediente y valida cada documento antes de aprobar una solicitud.', style: TextStyle(color: Color(0xFF716B7A))),
             const SizedBox(height: 18),
+            TextField(
+              decoration: const InputDecoration(
+                labelText: 'Buscar por nombre, teléfono, ciudad o placas',
+                prefixIcon: Icon(Icons.search_rounded),
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (value) => setState(() { _search = value; _load(); }),
+            ),
+            const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _status,
               decoration: const InputDecoration(labelText: 'Filtrar solicitudes', border: OutlineInputBorder()),
@@ -251,11 +335,40 @@ class _CourierAdminPanelState extends State<CourierAdminPanel> {
                             Text('${profile['address'] ?? 'Domicilio pendiente'}, ${profile['city'] ?? ''}, ${profile['state'] ?? ''}'),
                             Text('Contacto de emergencia: ${profile['emergency_contact_name'] ?? 'No indicado'} • ${profile['emergency_contact_phone'] ?? 'Sin teléfono'}'),
                             const SizedBox(height: 12),
-                            OutlinedButton.icon(
-                              onPressed: () => _openDocuments(profile),
-                              icon: const Icon(Icons.folder_open_outlined),
-                              label: const Text('Revisar expediente y documentos'),
-                            ),
+                            Wrap(spacing: 8, runSpacing: 8, children: [
+                              OutlinedButton.icon(
+                                onPressed: () => _openDocuments(profile),
+                                icon: const Icon(Icons.folder_open_outlined),
+                                label: const Text('Expediente'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => _openAudit(profile),
+                                icon: const Icon(Icons.history_rounded),
+                                label: const Text('Auditoría'),
+                              ),
+                            ]),
+                            if (_status == 'approved') ...[
+                              const Divider(),
+                              Wrap(spacing: 8, children: [
+                                OutlinedButton.icon(
+                                  onPressed: busy ? null : () => _reviewProfile(profile, 'suspended'),
+                                  icon: const Icon(Icons.pause_circle_outline),
+                                  label: const Text('Suspender'),
+                                ),
+                                TextButton(
+                                  onPressed: busy ? null : () => _reviewProfile(profile, 'revoked'),
+                                  child: const Text('Revocar'),
+                                ),
+                              ]),
+                            ],
+                            if (_status == 'suspended') ...[
+                              const Divider(),
+                              FilledButton.icon(
+                                onPressed: busy ? null : () => _reviewProfile(profile, 'approved'),
+                                icon: const Icon(Icons.restart_alt_rounded),
+                                label: const Text('Reactivar repartidor'),
+                              ),
+                            ],
                             if (_status == 'submitted' || _status == 'under_review' || _status == 'needs_information') ...[
                               const Divider(),
                               Wrap(spacing: 8, runSpacing: 8, children: [

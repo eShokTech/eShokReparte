@@ -188,6 +188,10 @@ class DeliveryAssignment(UUIDPrimaryKey, TimestampMixin, Base):
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     picked_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    proof_storage_key: Mapped[str | None] = mapped_column(String(512))
+    proof_filename: Mapped[str | None] = mapped_column(String(180))
+    proof_content_type: Mapped[str | None] = mapped_column(String(100))
+    proof_file_size: Mapped[int | None] = mapped_column()
 
 
 class DeliveryEvent(UUIDPrimaryKey, Base):

@@ -23,17 +23,24 @@ async def list_couriers_for_review(
     _: PlatformAdmin,
     session: SessionDep,
     review_status: str = Query(default="submitted", alias="status"),
+    search: str | None = Query(default=None, min_length=1, max_length=120),
 ) -> list[CourierProfileResponse]:
-    allowed = {"submitted", "under_review", "needs_information", "approved", "rejected"}
+    allowed = {"submitted", "under_review", "needs_information", "approved", "rejected", "suspended", "revoked"}
     if review_status not in allowed:
         raise HTTPException(status_code=422, detail="Invalid review status")
-    rows = await session.execute(
+    query = (
         select(CourierProfile, User)
         .join(User, User.id == CourierProfile.user_id)
         .where(CourierProfile.courier_type == "external")
         .where(CourierProfile.verification_status == review_status)
-        .order_by(CourierProfile.created_at.asc())
     )
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.where(
+            User.display_name.ilike(term) | User.phone_e164.ilike(term)
+            | CourierProfile.vehicle_plate.ilike(term) | CourierProfile.city.ilike(term)
+        )
+    rows = await session.execute(query.order_by(CourierProfile.created_at.asc()))
     return [
         CourierProfileResponse.model_validate(profile).model_copy(
             update={"display_name": user.display_name, "phone_e164": user.phone_e164}
@@ -52,8 +59,13 @@ async def review_courier(
     profile = await session.get(CourierProfile, profile_id)
     if profile is None or profile.courier_type != "external":
         raise HTTPException(status_code=404, detail="Courier profile not found")
-    if profile.verification_status not in {"submitted", "under_review", "needs_information"}:
-        raise HTTPException(status_code=409, detail="Courier profile is not awaiting review")
+    pending = {"submitted", "under_review", "needs_information"}
+    if profile.verification_status not in pending | {"approved", "suspended"}:
+        raise HTTPException(status_code=409, detail="Courier profile cannot be changed from this state")
+    if payload.status in {"rejected", "needs_information"} and profile.verification_status not in pending:
+        raise HTTPException(status_code=409, detail="Only pending profiles can receive this decision")
+    if payload.status in {"suspended", "revoked"} and profile.verification_status not in {"approved", "suspended"}:
+        raise HTTPException(status_code=409, detail="Only approved couriers can be suspended or revoked")
 
     if payload.status == "approved":
         required_documents = {"identity_front", "identity_back", "proof_of_address"}
@@ -110,3 +122,22 @@ async def review_courier(
     await session.commit()
     await session.refresh(profile)
     return CourierProfileResponse.model_validate(profile)
+
+
+@router.get("/{profile_id}/audit")
+async def courier_audit_history(profile_id: UUID, _: PlatformAdmin, session: SessionDep) -> list[dict]:
+    profile = await session.get(CourierProfile, profile_id)
+    if profile is None or profile.courier_type != "external":
+        raise HTTPException(status_code=404, detail="Courier profile not found")
+    document_ids = select(CourierVerification.id).where(CourierVerification.courier_profile_id == profile_id)
+    rows = await session.scalars(
+        select(AuditLog).where(
+            (AuditLog.entity_id == str(profile_id))
+            | ((AuditLog.entity_type == "courier_verification") & AuditLog.entity_id.in_(document_ids))
+        ).order_by(AuditLog.created_at.desc()).limit(100)
+    )
+    return [{
+        "id": str(row.id), "action": row.action, "entity_type": row.entity_type,
+        "entity_id": row.entity_id, "actor_user_id": str(row.actor_user_id) if row.actor_user_id else None,
+        "details": row.details, "created_at": row.created_at.isoformat(),
+    } for row in rows.all()]
