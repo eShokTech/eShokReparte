@@ -9,9 +9,18 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("delivery_assignments", sa.Column("proof_storage_key", sa.String(512), nullable=True))
-    op.add_column("delivery_assignments", sa.Column("proof_filename", sa.String(180), nullable=True))
-    op.add_column("delivery_assignments", sa.Column("proof_content_type", sa.String(100), nullable=True))
+    op.add_column(
+        "delivery_assignments",
+        sa.Column("proof_storage_key", sa.String(512), nullable=True),
+    )
+    op.add_column(
+        "delivery_assignments",
+        sa.Column("proof_filename", sa.String(180), nullable=True),
+    )
+    op.add_column(
+        "delivery_assignments",
+        sa.Column("proof_content_type", sa.String(100), nullable=True),
+    )
     op.add_column("delivery_assignments", sa.Column("proof_file_size", sa.Integer(), nullable=True))
 
 

@@ -195,9 +195,12 @@ async def my_deliveries(
         item = CourierDeliveryResponse.model_validate(order)
         result.append(item.model_copy(update={
             "assignment_id": assignment.id, "assignment_status": assignment.status,
-            "accepted_at": assignment.accepted_at, "picked_up_at": assignment.picked_up_at,
-            "delivered_at": assignment.delivered_at, "proof_filename": assignment.proof_filename,
-            "proof_content_type": assignment.proof_content_type, "proof_file_size": assignment.proof_file_size,
+            "accepted_at": assignment.accepted_at,
+            "picked_up_at": assignment.picked_up_at,
+            "delivered_at": assignment.delivered_at,
+            "proof_filename": assignment.proof_filename,
+            "proof_content_type": assignment.proof_content_type,
+            "proof_file_size": assignment.proof_file_size,
         }))
     return result
 
@@ -248,9 +251,12 @@ async def accept_delivery(
     result = CourierDeliveryResponse.model_validate(order)
     return result.model_copy(update={
         "assignment_id": assignment.id, "assignment_status": assignment.status,
-        "accepted_at": assignment.accepted_at, "picked_up_at": assignment.picked_up_at,
-        "delivered_at": assignment.delivered_at, "proof_filename": assignment.proof_filename,
-        "proof_content_type": assignment.proof_content_type, "proof_file_size": assignment.proof_file_size,
+        "accepted_at": assignment.accepted_at,
+        "picked_up_at": assignment.picked_up_at,
+        "delivered_at": assignment.delivered_at,
+        "proof_filename": assignment.proof_filename,
+        "proof_content_type": assignment.proof_content_type,
+        "proof_file_size": assignment.proof_file_size,
     })
 
 

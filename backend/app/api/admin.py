@@ -25,7 +25,10 @@ async def list_couriers_for_review(
     review_status: str = Query(default="submitted", alias="status"),
     search: str | None = Query(default=None, min_length=1, max_length=120),
 ) -> list[CourierProfileResponse]:
-    allowed = {"submitted", "under_review", "needs_information", "approved", "rejected", "suspended", "revoked"}
+    allowed = {
+        "submitted", "under_review", "needs_information", "approved",
+        "rejected", "suspended", "revoked",
+    }
     if review_status not in allowed:
         raise HTTPException(status_code=422, detail="Invalid review status")
     query = (
@@ -61,11 +64,26 @@ async def review_courier(
         raise HTTPException(status_code=404, detail="Courier profile not found")
     pending = {"submitted", "under_review", "needs_information"}
     if profile.verification_status not in pending | {"approved", "suspended"}:
-        raise HTTPException(status_code=409, detail="Courier profile cannot be changed from this state")
-    if payload.status in {"rejected", "needs_information"} and profile.verification_status not in pending:
-        raise HTTPException(status_code=409, detail="Only pending profiles can receive this decision")
-    if payload.status in {"suspended", "revoked"} and profile.verification_status not in {"approved", "suspended"}:
-        raise HTTPException(status_code=409, detail="Only approved couriers can be suspended or revoked")
+        raise HTTPException(
+            status_code=409,
+            detail="Courier profile cannot be changed from this state",
+        )
+    if (
+        payload.status in {"rejected", "needs_information"}
+        and profile.verification_status not in pending
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Only pending profiles can receive this decision",
+        )
+    if (
+        payload.status in {"suspended", "revoked"}
+        and profile.verification_status not in {"approved", "suspended"}
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Only approved couriers can be suspended or revoked",
+        )
 
     if payload.status == "approved":
         required_documents = {"identity_front", "identity_back", "proof_of_address"}
@@ -125,19 +143,38 @@ async def review_courier(
 
 
 @router.get("/{profile_id}/audit")
-async def courier_audit_history(profile_id: UUID, _: PlatformAdmin, session: SessionDep) -> list[dict]:
+async def courier_audit_history(
+    profile_id: UUID,
+    _: PlatformAdmin,
+    session: SessionDep,
+) -> list[dict]:
     profile = await session.get(CourierProfile, profile_id)
     if profile is None or profile.courier_type != "external":
         raise HTTPException(status_code=404, detail="Courier profile not found")
-    document_ids = select(CourierVerification.id).where(CourierVerification.courier_profile_id == profile_id)
-    rows = await session.scalars(
-        select(AuditLog).where(
-            (AuditLog.entity_id == str(profile_id))
-            | ((AuditLog.entity_type == "courier_verification") & AuditLog.entity_id.in_(document_ids))
-        ).order_by(AuditLog.created_at.desc()).limit(100)
+    document_ids = select(CourierVerification.id).where(
+        CourierVerification.courier_profile_id == profile_id
     )
-    return [{
-        "id": str(row.id), "action": row.action, "entity_type": row.entity_type,
-        "entity_id": row.entity_id, "actor_user_id": str(row.actor_user_id) if row.actor_user_id else None,
-        "details": row.details, "created_at": row.created_at.isoformat(),
-    } for row in rows.all()]
+    document_events = (
+        (AuditLog.entity_type == "courier_verification")
+        & AuditLog.entity_id.in_(document_ids)
+    )
+    rows = await session.scalars(
+        select(AuditLog)
+        .where((AuditLog.entity_id == str(profile_id)) | document_events)
+        .order_by(AuditLog.created_at.desc())
+        .limit(100)
+    )
+    return [
+        {
+            "id": str(row.id),
+            "action": row.action,
+            "entity_type": row.entity_type,
+            "entity_id": row.entity_id,
+            "actor_user_id": (
+                str(row.actor_user_id) if row.actor_user_id else None
+            ),
+            "details": row.details,
+            "created_at": row.created_at.isoformat(),
+        }
+        for row in rows.all()
+    ]
