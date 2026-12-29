@@ -52,8 +52,8 @@ class _DemoModePageState extends State<DemoModePage> {
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          Card(
-            color: const Color(0xFFEDE6FA),
+          const Card(
+            color: Color(0xFFEDE6FA),
             child: const Padding(
               padding: EdgeInsets.all(16),
               child: Row(
