@@ -13,8 +13,8 @@ from backend.app.models.entities import (
     CourierProfile,
     DeliveryAssignment,
     DeliveryEvent,
-    DeliveryOrder,
     CourierVerification,
+    DeliveryOrder,
 )
 from backend.app.schemas.courier import (
     CourierDeliveryResponse,
@@ -81,11 +81,18 @@ async def submit_profile(user: CurrentUser, session: SessionDep) -> CourierProfi
         "emergency_contact_phone": profile.emergency_contact_phone,
         "vehicle_type": profile.vehicle_type,
     }
-    missing_fields = [name for name, value in required_fields.items() if not value or not str(value).strip()]
+    missing_fields = [
+        name
+        for name, value in required_fields.items()
+        if not value or not str(value).strip()
+    ]
     if missing_fields:
         raise HTTPException(
             status_code=422,
-            detail={"message": "Complete the required profile fields before submission", "missing_fields": missing_fields},
+            detail={
+                "message": "Complete the required profile fields before submission",
+                "missing_fields": missing_fields,
+            },
         )
 
     required_documents = {"identity_front", "identity_back", "proof_of_address"}
@@ -107,7 +114,10 @@ async def submit_profile(user: CurrentUser, session: SessionDep) -> CourierProfi
     if missing_documents:
         raise HTTPException(
             status_code=422,
-            detail={"message": "Upload all required documents before submission", "missing_documents": missing_documents},
+            detail={
+                "message": "Upload all required documents before submission",
+                "missing_documents": missing_documents,
+            },
         )
     profile.verification_status = "submitted"
     profile.availability = "offline"

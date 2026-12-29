@@ -52,7 +52,9 @@ async def review_courier(
     if payload.status == "approved":
         required_documents = {"identity_front", "identity_back", "proof_of_address"}
         if profile.vehicle_type in {"motorcycle", "car", "van"}:
-            required_documents.update({"driving_license", "vehicle_registration", "vehicle_insurance"})
+            required_documents.update(
+                {"driving_license", "vehicle_registration", "vehicle_insurance"}
+            )
         rows = await session.scalars(
             select(CourierVerification)
             .where(CourierVerification.courier_profile_id == profile.id)
@@ -70,7 +72,10 @@ async def review_courier(
             raise HTTPException(
                 status_code=409,
                 detail={
-                    "message": "All required documents must be approved before approving the courier",
+                    "message": (
+                        "All required documents must be approved "
+                        "before approving the courier"
+                    ),
                     "unapproved_documents": unapproved,
                 },
             )
