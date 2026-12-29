@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'data/reparte_api.dart';
+import 'courier_profile_panel.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -597,6 +598,8 @@ class _CourierDashboardState extends State<CourierDashboard> {
                 );
               },
             ),
+            const SizedBox(height: 18),
+            CourierProfilePanel(api: widget.api, token: widget.token, profile: snapshot.data!, onSaved: _refresh),
             const SizedBox(height: 18),
             CourierDeliveriesPanel(
               key: ValueKey(_deliveryPanelVersion),

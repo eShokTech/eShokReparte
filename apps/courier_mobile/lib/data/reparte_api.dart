@@ -104,6 +104,43 @@ class ReparteApi {
     return _request('GET', '/couriers/me', token: token);
   }
 
+
+  Future<Map<String, dynamic>> updateCourierProfile(String token, Map<String, Object?> fields) =>
+      _request('PATCH', '/couriers/me', token: token, body: fields);
+
+  Future<List<Map<String, dynamic>>> courierDocuments(String token) async {
+    final request = await _client.getUrl(_uri('/couriers/me/documents'));
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    final response = await request.close();
+    final body = await utf8.decoder.bind(response).join();
+    if (response.statusCode < 200 || response.statusCode >= 300) throw const ApiException('No se pudieron cargar tus documentos.');
+    return (jsonDecode(body) as List<dynamic>).cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> uploadCourierDocument({required String token, required String documentType, required String filename, required List<int> bytes, required String mimeType}) async {
+    final boundary = 'eshok-' + DateTime.now().microsecondsSinceEpoch.toString();
+    final request = await _client.postUrl(_uri('/couriers/me/documents'));
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    request.headers.contentType = ContentType('multipart', 'form-data', parameters: {'boundary': boundary});
+    final body = BytesBuilder();
+    void field(String name, String value) {
+      body.add(utf8.encode('--' + boundary + '\r\nContent-Disposition: form-data; name="' + name + '"\r\n\r\n' + value + '\r\n'));
+    }
+    field('document_type', documentType);
+    body.add(utf8.encode('--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="' + filename + '"\r\nContent-Type: ' + mimeType + '\r\n\r\n'));
+    body.add(bytes);
+    body.add(utf8.encode('\r\n--' + boundary + '--\r\n'));
+    request.add(body.takeBytes());
+    final response = await request.close();
+    final responseBody = await utf8.decoder.bind(response).join();
+    final decoded = responseBody.isEmpty ? <String,dynamic>{} : jsonDecode(responseBody) as Map<String,dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = decoded['detail'];
+      throw ApiException(detail is String ? detail : 'No se pudo subir el documento.', statusCode: response.statusCode);
+    }
+    return decoded;
+  }
+
   Future<Map<String, dynamic>> submitProfile(String token) {
     return _request('POST', '/couriers/me/submit', token: token);
   }
