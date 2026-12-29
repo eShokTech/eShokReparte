@@ -94,3 +94,20 @@ flutter build apk --debug
 En un teléfono físico, pasa la IP o dominio del servidor, por ejemplo `--dart-define=ESHOK_API_URL=https://api.tudominio.com/api/v1`. No uses HTTP sin TLS en producción.
 
 La primera migración de base de datos debe aplicarse con `alembic upgrade head` antes de habilitar endpoints que consulten las tablas. La aplicación todavía no está lista para producción: faltan el flujo completo de verificación documental y aprobación administrativa, autenticación y autorización multiempresa para proveedores, pedidos, asignación, tracking GPS, notificaciones y despliegue seguro.
+
+
+## Entorno de demostración aislado
+
+El modo demo es opt-in y requiere una base de datos PostgreSQL separada cuyo nombre de conexión incluya `/eshok_reparte_demo`. No debe apuntar a producción.
+
+1. Crea una base de datos independiente llamada `eshok_reparte_demo`.
+2. Configura `APP_ENV=demo`, `DEMO_MODE_ENABLED=true`, una `DATABASE_URL` que apunte a esa base y un `JWT_SECRET_KEY` exclusivo.
+3. Aplica migraciones: `alembic upgrade head`.
+4. Carga los datos ficticios: `python -m backend.scripts.seed_demo`.
+5. Compila la app con `--dart-define=ESHOK_DEMO_MODE=true` y `--dart-define=ESHOK_API_URL=https://TU-SERVIDOR-DEMO/api/v1`.
+
+Cuentas de demostración (solo para la base demo):
+- Administrador: `+528990000001` / `DemoAdmin!2027`
+- Repartidor: `+528990000002` / `DemoCourier!2027`
+
+El seeder crea también un repartidor pendiente para probar revisión y una entrega ficticia para el repartidor aprobado. La app normal no muestra los accesos demo. El backend rechaza activar el modo demo fuera de `APP_ENV=demo` y exige el nombre de base independiente.

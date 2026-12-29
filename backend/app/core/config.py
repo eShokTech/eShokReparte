@@ -23,9 +23,17 @@ class Settings(BaseSettings):
     platform_admin_user_ids: list[str] = Field(default_factory=list)
     courier_document_storage_path: str = './private/courier-documents'
     courier_document_max_bytes: int = 8388608
+    demo_mode_enabled: bool = False
 
     @model_validator(mode="after")
     def validate_production_secrets(self) -> Settings:
+        if self.demo_mode_enabled:
+            if self.app_env.lower() != "demo":
+                raise ValueError("DEMO_MODE_ENABLED requires APP_ENV=demo")
+            if "/eshok_reparte_demo" not in self.database_url:
+                raise ValueError("Demo mode requires a separate eshok_reparte_demo database")
+        if self.app_env.lower() == "demo" and not self.demo_mode_enabled:
+            raise ValueError("APP_ENV=demo requires DEMO_MODE_ENABLED=true")
         if self.app_env.lower() in {"production", "prod"}:
             if len(self.jwt_secret_key) < 32 or self.jwt_secret_key.startswith("unsafe-"):
                 raise ValueError("A strong JWT_SECRET_KEY is required in production")

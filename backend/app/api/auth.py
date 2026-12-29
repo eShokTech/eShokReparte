@@ -54,8 +54,12 @@ async def current_user(
 CurrentUser = Annotated[User, Depends(current_user)]
 
 
+DEMO_ADMIN_USER_ID = "00000000-0000-4000-8000-000000000001"
+
+
 async def require_platform_admin(user: CurrentUser) -> User:
-    if str(user.id) not in settings.platform_admin_user_ids:
+    is_demo_admin = settings.demo_mode_enabled and str(user.id) == DEMO_ADMIN_USER_ID
+    if not is_demo_admin and str(user.id) not in settings.platform_admin_user_ids:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Platform administrator access required",

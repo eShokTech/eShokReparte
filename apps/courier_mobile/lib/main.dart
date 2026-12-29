@@ -180,6 +180,7 @@ class AuthPage extends StatefulWidget {
 }
 
 class _AuthPageState extends State<AuthPage> {
+  static const _demoMode = bool.fromEnvironment('ESHOK_DEMO_MODE');
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _phone = TextEditingController(text: '+52');
@@ -195,6 +196,29 @@ class _AuthPageState extends State<AuthPage> {
     _phone.dispose();
     _password.dispose();
     super.dispose();
+  }
+
+  Future<void> _demoLogin({required bool admin}) async {
+    setState(() { _busy = true; _error = null; });
+    try {
+      final result = await widget.api.login(
+        phone: admin ? '+528990000001' : '+528990000002',
+        password: admin ? 'DemoAdmin!2027' : 'DemoCourier!2027',
+      );
+      final user = result['user'] as Map<String, dynamic>;
+      await widget.onAuthenticated(
+        result['access_token'] as String,
+        user['display_name'] as String,
+      );
+    } on ApiException catch (error) {
+      setState(() => _error = error.message);
+    } on SocketException {
+      setState(() => _error = 'No se pudo conectar con el servidor demo.');
+    } catch (_) {
+      setState(() => _error = 'No se pudo iniciar la sesión de demostración.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -290,6 +314,40 @@ class _AuthPageState extends State<AuthPage> {
                             _error = null;
                           }),
                 ),
+                if (_demoMode) ...[
+                  Card(
+                    color: const Color(0xFFEDE6FA),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.science_outlined, color: EShokReparteApp.brand),
+                              SizedBox(width: 8),
+                              Text('Modo demostración', style: TextStyle(fontWeight: FontWeight.w800)),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          const Text('Usa cuentas ficticias. No necesitas vehículo ni documentos reales.'),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _busy ? null : () => _demoLogin(admin: true),
+                            icon: const Icon(Icons.admin_panel_settings_outlined),
+                            label: const Text('Entrar como administrador demo'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _busy ? null : () => _demoLogin(admin: false),
+                            icon: const Icon(Icons.delivery_dining_outlined),
+                            label: const Text('Entrar como repartidor demo'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
                 const SizedBox(height: 20),
                 Form(
                   key: _formKey,

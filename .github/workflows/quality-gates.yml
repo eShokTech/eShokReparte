@@ -54,13 +54,18 @@ jobs:
       - name: Test
         working-directory: apps/courier_mobile
         run: flutter test
-      - name: Build debug APK
+      - name: Build standard debug APK
         working-directory: apps/courier_mobile
-        run: flutter build apk --debug
-      - name: Upload debug APK
+        run: |
+          flutter build apk --debug
+          cp build/app/outputs/flutter-apk/app-debug.apk build/app/outputs/flutter-apk/app-debug-standard.apk
+      - name: Build demo debug APK
+        working-directory: apps/courier_mobile
+        run: flutter build apk --debug --dart-define=ESHOK_DEMO_MODE=true
+      - name: Upload debug APKs
         uses: actions/upload-artifact@v4
         with:
           name: eshok-reparte-courier-debug
-          path: apps/courier_mobile/build/app/outputs/flutter-apk/app-debug.apk
+          path: apps/courier_mobile/build/app/outputs/flutter-apk/app-debug*.apk
           if-no-files-found: error
           retention-days: 7
