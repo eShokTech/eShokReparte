@@ -14,6 +14,7 @@ from backend.app.models.entities import (
     DeliveryAssignment,
     DeliveryEvent,
     DeliveryOrder,
+    CourierVerification,
 )
 from backend.app.schemas.courier import (
     CourierDeliveryResponse,
@@ -72,8 +73,42 @@ async def submit_profile(user: CurrentUser, session: SessionDep) -> CourierProfi
             status_code=409,
             detail="Profile cannot be submitted in its current state",
         )
-    if not profile.vehicle_type:
-        raise HTTPException(status_code=422, detail="Vehicle type is required before review")
+    required_fields = {
+        "address": profile.address,
+        "city": profile.city,
+        "state": profile.state,
+        "emergency_contact_name": profile.emergency_contact_name,
+        "emergency_contact_phone": profile.emergency_contact_phone,
+        "vehicle_type": profile.vehicle_type,
+    }
+    missing_fields = [name for name, value in required_fields.items() if not value or not str(value).strip()]
+    if missing_fields:
+        raise HTTPException(
+            status_code=422,
+            detail={"message": "Complete the required profile fields before submission", "missing_fields": missing_fields},
+        )
+
+    required_documents = {"identity_front", "identity_back", "proof_of_address"}
+    if profile.vehicle_type in {"motorcycle", "car", "van"}:
+        required_documents.update({"driving_license", "vehicle_registration", "vehicle_insurance"})
+    documents = await session.scalars(
+        select(CourierVerification)
+        .where(CourierVerification.courier_profile_id == profile.id)
+        .order_by(CourierVerification.created_at.desc())
+    )
+    latest_by_type = {}
+    for document in documents.all():
+        latest_by_type.setdefault(document.verification_type, document)
+    missing_documents = sorted(
+        document_type for document_type in required_documents
+        if document_type not in latest_by_type
+        or latest_by_type[document_type].status not in {"pending", "approved"}
+    )
+    if missing_documents:
+        raise HTTPException(
+            status_code=422,
+            detail={"message": "Upload all required documents before submission", "missing_documents": missing_documents},
+        )
     profile.verification_status = "submitted"
     profile.availability = "offline"
     session.add(AuditLog(

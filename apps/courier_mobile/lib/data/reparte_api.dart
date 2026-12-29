@@ -48,7 +48,7 @@ class ReparteApi {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final detail = decoded['detail'];
       throw ApiException(
-        detail is String ? detail : 'No se pudo completar la solicitud.',
+        detail is String ? detail : detail is Map<String, dynamic> ? (detail['message'] as String? ?? 'Revisa los campos y documentos obligatorios.') : 'No se pudo completar la solicitud.',
         statusCode: response.statusCode,
       );
     }
@@ -139,7 +139,7 @@ class ReparteApi {
     final decoded = responseBody.isEmpty ? <String,dynamic>{} : jsonDecode(responseBody) as Map<String,dynamic>;
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final detail = decoded['detail'];
-      throw ApiException(detail is String ? detail : 'No se pudo subir el documento.', statusCode: response.statusCode);
+      throw ApiException(detail is String ? detail : detail is Map<String, dynamic> ? (detail['message'] as String? ?? 'Revisa el documento e inténtalo de nuevo.') : 'No se pudo subir el documento.', statusCode: response.statusCode);
     }
     return decoded;
   }
